@@ -1,0 +1,444 @@
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  margin: 0;
+  /* iPhoneのノッチやホームバーに被らないよう安全余白を確保 */
+  padding: calc(20px + env(safe-area-inset-top)) 14px calc(28px + env(safe-area-inset-bottom));
+  background: #f1effb;
+  color: #373451;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.app {
+  max-width: 540px;
+  margin: 0 auto;
+}
+
+header {
+  padding: 8px 4px 20px;
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: #8477bf;
+  font-weight: 700;
+}
+
+h1 {
+  margin: 6px 0;
+  font-size: 30px;
+}
+
+header p:last-child,
+.pet-card > p,
+footer {
+  margin: 0;
+  color: #858199;
+  font-size: 13px;
+}
+
+.pet-card {
+  text-align: center;
+  background: linear-gradient(145deg, #dcd6fa, #f9e8f1);
+  padding: 24px;
+  border-radius: 24px;
+  margin-bottom: 16px;
+  user-select: none;
+}
+
+.pet {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 170px;
+  margin: 10px 0 4px;
+  overflow: visible;
+  touch-action: none;
+  cursor: grab;
+}
+
+.pet:active {
+  cursor: grabbing;
+}
+
+.pet-card h2 {
+  margin: 4px 0;
+}
+
+.level-row {
+  display: flex;
+  justify-content: space-between;
+  margin: 20px 0 8px;
+  font-size: 13px;
+}
+
+.progress {
+  height: 10px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #ffffffa8;
+}
+
+#xpBar {
+  height: 100%;
+  width: 0;
+  background: #8271d3;
+  transition: width 0.4s ease;
+}
+
+.card {
+  background: white;
+  padding: 22px;
+  border-radius: 20px;
+  margin-bottom: 16px;
+  box-shadow: 0 5px 20px #44366b0a;
+}
+
+.card h2 {
+  font-size: 18px;
+  margin-top: 0;
+}
+
+/* AI診断カード */
+.ai-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.ai-header h2 {
+  margin: 0;
+}
+
+.target-badge {
+  background: #efeafc;
+  color: #6b5ab8;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 999px;
+}
+
+.ai-desc {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: #6e6985;
+  line-height: 1.5;
+}
+
+.ai-chat-box {
+  background: #f8f6fe;
+  border: 1px solid #e6e0f8;
+  border-radius: 16px;
+  padding: 14px;
+  margin-top: 12px;
+}
+
+.ai-bubble {
+  background: white;
+  border-radius: 14px;
+  padding: 12px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  box-shadow: 0 2px 8px #44366b08;
+  margin-bottom: 10px;
+}
+
+.ai-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ai-option-btn {
+  margin-top: 0;
+  padding: 11px 14px;
+  background: white;
+  color: #4f467a;
+  border: 1px solid #d7cef5;
+  font-size: 13px;
+  text-align: left;
+  transition: background 0.15s, transform 0.1s;
+}
+
+.ai-option-btn:hover {
+  background: #ece7fc;
+  filter: none;
+}
+
+.ai-result-box {
+  background: #f3effd;
+  border-left: 4px solid #8171cc;
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-top: 12px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.ai-btn {
+  background: linear-gradient(135deg, #8171cc, #9b7ede);
+}
+
+/* 睡眠入力・クイックボタン・プレビュー */
+.time-field {
+  margin-top: 16px;
+}
+
+.label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+label {
+  display: inline-block;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.quick-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.chip-btn {
+  width: auto;
+  margin: 0;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 999px;
+  background: #f2effb;
+  color: #6556a8;
+  border: 1px solid #e1daf7;
+}
+
+.chip-btn:hover {
+  background: #e5defa;
+  filter: none;
+}
+
+.chip-btn.now-btn {
+  background: #e7f6ef;
+  color: #2c7a57;
+  border-color: #c5ebd9;
+}
+
+input[type="time"] {
+  width: 100%;
+  padding: 13px;
+  border: 1px solid #e5e0f2;
+  border-radius: 12px;
+  background: #faf9fe;
+  color: #373451;
+  font: inherit;
+  font-size: 16px; /* iOSでタップしたときに画面が勝手にズームしないサイズ */
+}
+
+.sleep-preview {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 14px;
+  padding: 12px 14px;
+  background: #f7f5fd;
+  border-radius: 12px;
+  font-size: 13px;
+  color: #5a5378;
+}
+
+.sleep-preview strong {
+  color: #373451;
+  font-size: 15px;
+}
+
+.preview-xp {
+  font-weight: 700;
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #e9e3fa;
+  color: #6b5ab8;
+}
+
+.preview-xp.minus {
+  background: #fdecef;
+  color: #c95b76;
+}
+
+button {
+  width: 100%;
+  border: 0;
+  border-radius: 13px;
+  padding: 14px;
+  margin-top: 16px;
+  background: #8171cc;
+  color: white;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button:hover {
+  filter: brightness(0.95);
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 3px solid #b7a9f3;
+  outline-offset: 2px;
+}
+
+#message {
+  color: #7163b2;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.6;
+  margin-bottom: 0;
+}
+
+#message.warning {
+  color: #c95b76;
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 18px 0;
+}
+
+.summary > div {
+  background: #f7f5fd;
+  border-radius: 14px;
+  padding: 14px;
+  font-size: 13px;
+  color: #858199;
+}
+
+.summary strong {
+  display: block;
+  margin-top: 8px;
+  color: #373451;
+  font-size: 21px;
+}
+
+.history-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  border-top: 1px solid #eeeaf5;
+  padding: 14px 0;
+  font-size: 13px;
+}
+
+.history-item strong {
+  display: block;
+  margin-bottom: 5px;
+}
+
+.history-right {
+  text-align: right;
+}
+
+.xp-tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #efeafc;
+  color: #7163b2;
+}
+
+.xp-tag.minus {
+  background: #fdecef;
+  color: #c95b76;
+}
+
+.secondary {
+  background: #eeeaf7;
+  color: #655b88;
+  font-size: 13px;
+}
+
+footer {
+  text-align: center;
+  line-height: 1.7;
+  padding: 14px 0 20px;
+}
+
+/* キャラクターSVGとアニメーション */
+.pet-svg {
+  width: 180px;
+  height: 180px;
+  overflow: visible;
+}
+
+.pet-image {
+  transform-box: fill-box;
+  transform-origin: center center;
+  animation: nekorin-wobble 3s ease-in-out infinite;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.pet.pet-evolve .pet-image {
+  animation: pet-evolution 0.9s ease-in-out;
+}
+
+@keyframes pet-evolution {
+  0% { transform: scale(0.7); opacity: 0.4; }
+  50% { transform: scale(1.22); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes nekorin-wobble {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  25% { transform: translateY(-3px) scale(1.025, 0.975); }
+  50% { transform: translateY(-5px) scale(0.98, 1.025); }
+  75% { transform: translateY(-2px) scale(1.02, 0.985); }
+}
+
+.pet-image.squish {
+  animation: nekorin-squish 0.42s ease-out;
+}
+
+@keyframes nekorin-squish {
+  0% { transform: scale(1, 1); }
+  25% { transform: scale(1.15, 0.76); }
+  55% { transform: scale(0.88, 1.12); }
+  100% { transform: scale(1, 1); }
+}
+
+.pet-image.jump {
+  animation: nekorin-jump 0.52s ease;
+}
+
+@keyframes nekorin-jump {
+  0% { transform: translateY(0) scale(1, 1); }
+  35% { transform: translateY(-36px) scale(0.94, 1.08); }
+  68% { transform: translateY(0) scale(1.08, 0.92); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+
+.pet-image.dragging,
+.pet-image.springing {
+  animation: none !important;
+  will-change: transform;
+}

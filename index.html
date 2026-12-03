@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>ねむりの森</title>
+
+  <!-- iOS アプリ化（PWA）用設定 -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="ねむりの森">
+  <meta name="theme-color" content="#f1effb">
+  <link rel="apple-touch-icon" href="111.png">
+  <link rel="manifest" href="manifest.json">
+
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="script.js"></script>
+</head>
+<body>
+
+  <!-- ねこりん用のフィルター -->
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width="0"
+    height="0"
+    style="position:absolute"
+    aria-hidden="true"
+  >
+    <filter id="nekorin-gel" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence
+        type="fractalNoise"
+        baseFrequency="0.015"
+        numOctaves="2"
+        seed="3"
+        result="noise"
+      />
+      <feDisplacementMap
+        in="SourceGraphic"
+        in2="noise"
+        scale="2"
+        xChannelSelector="R"
+        yChannelSelector="G"
+      />
+    </filter>
+  </svg>
+
+  <main class="app">
+    <header>
+      <p class="eyebrow">SLEEP PARTNER</p>
+      <h1>ねむりの森</h1>
+      <p>ねこりんを引っ張ったり、睡眠を記録して育てよう</p>
+    </header>
+
+    <section class="pet-card">
+      <p>あなたのパートナー（引っ張ってみよう！）</p>
+      <div id="pet" class="pet"></div>
+      <h2 id="petName">ねこりん</h2>
+      <p id="petMood">あなたの記録を待っているよ</p>
+      <div class="level-row">
+        <strong id="level">Lv.1</strong>
+        <span id="xpText">0 / 100 XP</span>
+      </div>
+      <div class="progress"><div id="xpBar"></div></div>
+    </section>
+
+    <!-- AI睡眠診断セクション -->
+    <section class="card ai-card">
+      <div class="ai-header">
+        <h2>🤖 睡眠診断AI</h2>
+        <span id="targetSleepBadge" class="target-badge">目標：未設定</span>
+      </div>
+      <p class="ai-desc">いくつかの質問に答えると、あなたに合う理想の睡眠時間をAIが計算するよ。</p>
+
+      <div id="aiChatBox" class="ai-chat-box" hidden>
+        <div id="aiQuestion" class="ai-bubble"></div>
+        <div id="aiOptions" class="ai-options"></div>
+      </div>
+
+      <div id="aiResultBox" class="ai-result-box" hidden></div>
+
+      <button id="startAiButton" type="button" class="ai-btn">
+        AIに目標睡眠時間を診断してもらう
+      </button>
+    </section>
+
+    <!-- 睡眠記録セクション（便利機能追加） -->
+    <section class="card">
+      <h2>睡眠を記録しよう</h2>
+      <form id="sleepForm">
+        <div class="time-field">
+          <div class="label-row">
+            <label for="bedtime">寝た時刻</label>
+            <div class="quick-chips" data-target="bedtime">
+              <button type="button" class="chip-btn" data-time="22:30">22:30</button>
+              <button type="button" class="chip-btn" data-time="23:30">23:30</button>
+              <button type="button" class="chip-btn" data-time="00:30">0:30</button>
+            </div>
+          </div>
+          <input id="bedtime" type="time" value="22:30" required>
+        </div>
+
+        <div class="time-field">
+          <div class="label-row">
+            <label for="wakeTime">起きた時刻</label>
+            <div class="quick-chips" data-target="wakeTime">
+              <button type="button" class="chip-btn" data-time="06:30">6:30</button>
+              <button type="button" class="chip-btn" data-time="07:00">7:00</button>
+              <button type="button" class="chip-btn now-btn" id="wakeNowBtn">⏰ 今起きた！</button>
+            </div>
+          </div>
+          <input id="wakeTime" type="time" value="07:00" required>
+        </div>
+
+        <!-- リアルタイム睡眠時間＆XPプレビュー -->
+        <div id="sleepPreview" class="sleep-preview">
+          <span>今回の睡眠時間：<strong id="previewDuration">8時間30分</strong></span>
+          <span id="previewXp" class="preview-xp">+20 XP</span>
+        </div>
+
+        <button type="submit">睡眠を記録する</button>
+      </form>
+      <p id="message" role="status"></p>
+    </section>
+
+    <section class="card">
+      <h2>きろくの森</h2>
+      <div class="summary">
+        <div>記録した日数<strong id="daysCount">0日</strong></div>
+        <div>平均睡眠時間<strong id="average">--</strong></div>
+      </div>
+      <div id="history">記録すると、ここに表示されるよ。</div>
+      <button id="clearButton" class="secondary" type="button">
+        記録をすべて消す
+      </button>
+    </section>
+
+    <footer>
+      ねむりの森<br>
+      <small>参考：厚生労働省「健康づくりのための睡眠ガイド2023」</small>
+    </footer>
+  </main>
+</body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "name": "ねむりの森",
+  "short_name": "ねむりの森",
+  "description": "パートナーのねこりんと一緒に育てる睡眠記録アプリ",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f1effb",
+  "theme_color": "#dcd6fa",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "111.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "111.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
