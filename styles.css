@@ -5,7 +5,6 @@
 
 body {
   margin: 0;
-  /* iPhoneのノッチやホームバーに被らないよう安全余白を確保 */
   padding: calc(16px + env(safe-area-inset-top)) 14px calc(28px + env(safe-area-inset-bottom));
   background: #f1effb;
   color: #373451;
@@ -31,7 +30,7 @@ header {
 
 h1 {
   margin: 4px 0;
-  font-size: 28px;
+  font-size: 26px;
 }
 
 header p:last-child,
@@ -42,33 +41,48 @@ footer {
   font-size: 13px;
 }
 
+/* ペットカード */
 .pet-card {
   position: relative;
-  overflow: hidden;
   text-align: center;
   background: linear-gradient(145deg, #dcd6fa, #f9e8f1);
-  padding: 20px 22px;
+  padding: 18px 20px 20px;
   border-radius: 24px;
   margin-bottom: 14px;
   user-select: none;
+  overflow: hidden;
   transition: box-shadow 0.4s ease;
 }
 
-.pet-card.is-evolving {
-  box-shadow: 0 0 28px rgba(155, 126, 222, 0.65), 0 0 60px rgba(255, 225, 130, 0.5);
+.pet-card.evolving-glow {
+  animation: card-evolve-glow 1.3s ease-out;
 }
 
-.pet {
+@keyframes card-evolve-glow {
+  0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.9); }
+  35% { box-shadow: 0 0 28px 10px rgba(255, 240, 170, 0.95); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); }
+}
+
+.pet-stage {
   position: relative;
   display: flex;
   justify-content: center;
   align-items: center;
   height: 165px;
   margin: 8px 0 4px;
-  overflow: visible;
+}
+
+.pet {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 160px;
+  height: 160px;
   touch-action: none;
   cursor: grab;
-  z-index: 2;
 }
 
 .pet:active {
@@ -76,19 +90,11 @@ footer {
 }
 
 .pet-card h2 {
-  position: relative;
-  z-index: 2;
-  margin: 4px 0;
-}
-
-#petMood {
-  position: relative;
-  z-index: 2;
+  margin: 2px 0;
+  font-size: 20px;
 }
 
 .level-row {
-  position: relative;
-  z-index: 2;
   display: flex;
   justify-content: space-between;
   margin: 14px 0 6px;
@@ -96,8 +102,6 @@ footer {
 }
 
 .progress {
-  position: relative;
-  z-index: 2;
   height: 10px;
   border-radius: 20px;
   overflow: hidden;
@@ -108,9 +112,61 @@ footer {
   height: 100%;
   width: 0;
   background: #8271d3;
-  transition: width 0.4s ease;
+  transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* 進化エフェクト（光の輪＆パーティクル） */
+.evolve-flash {
+  position: absolute;
+  z-index: 1;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0%, rgba(255, 232, 150, 0.6) 45%, rgba(255, 255, 255, 0) 75%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.evolve-flash.active {
+  animation: flash-burst 1.2s ease-out forwards;
+}
+
+@keyframes flash-burst {
+  0% { transform: scale(0.3); opacity: 0; }
+  30% { transform: scale(1.6); opacity: 1; }
+  100% { transform: scale(2.3); opacity: 0; }
+}
+
+.evolve-particles {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.sparkle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  font-size: 20px;
+  animation: sparkle-fly 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes sparkle-fly {
+  0% {
+    transform: translate(-50%, -50%) scale(0.3) rotate(0deg);
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(-50% + var(--tx)), calc(-50% + var(--ty))) scale(1.2) rotate(180deg);
+    opacity: 0;
+  }
+}
+
+/* カード共通 */
 .card {
   background: white;
   padding: 20px;
@@ -124,19 +180,7 @@ footer {
   margin-top: 0;
 }
 
-.sleep-card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 4px;
-}
-
-.sleep-card-header h2 {
-  margin: 0;
-}
-
-/* AI診断カード */
+.section-header-row,
 .ai-header {
   display: flex;
   justify-content: space-between;
@@ -145,6 +189,7 @@ footer {
   margin-bottom: 8px;
 }
 
+.section-header-row h2,
 .ai-header h2 {
   margin: 0;
 }
@@ -156,9 +201,9 @@ footer {
   font-weight: 700;
   padding: 5px 10px;
   border-radius: 999px;
-  white-space: nowrap;
 }
 
+/* AI診断カード */
 .ai-desc {
   margin: 0 0 12px;
   font-size: 13px;
@@ -317,7 +362,7 @@ button {
   width: 100%;
   border: 0;
   border-radius: 13px;
-  padding: 14px;
+  padding: 13px;
   margin-top: 14px;
   background: #8171cc;
   color: white;
@@ -352,7 +397,7 @@ input:focus-visible {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
-  margin: 16px 0;
+  margin: 14px 0;
 }
 
 .summary > div {
@@ -416,27 +461,46 @@ footer {
   padding: 14px 0 20px;
 }
 
-/* ==========================================
-   キャラクター画像とアニメーション（全段階共通）
-   ========================================== */
-.pet-svg {
-  width: 165px;
-  height: 165px;
-  overflow: visible;
-}
-
+/* キャラクター画像とアニメーション（全ステージ共通） */
 .pet-image {
-  width: 165px;
-  height: 165px;
+  width: 155px;
+  height: 155px;
   object-fit: contain;
   transform-origin: center bottom;
   animation: nekorin-wobble 3s ease-in-out infinite;
   user-select: none;
   -webkit-user-drag: none;
-  pointer-events: none;
+  display: block;
 }
 
-/* 待機中のぷるぷるゆらぎ */
+/* 進化したときの豪華アニメーション */
+.pet.pet-evolve .pet-image {
+  animation: pet-evolution 1.25s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+}
+
+@keyframes pet-evolution {
+  0% {
+    transform: scale(0.4) rotate(-15deg);
+    filter: brightness(2.5) drop-shadow(0 0 18px #fff);
+  }
+  30% {
+    transform: scale(1.3) translateY(-28px) rotate(10deg);
+    filter: brightness(2) drop-shadow(0 0 24px #ffe885);
+  }
+  55% {
+    transform: scale(0.92) translateY(0) rotate(-4deg);
+    filter: brightness(1.3);
+  }
+  75% {
+    transform: scale(1.12) translateY(-12px) rotate(2deg);
+    filter: brightness(1.1);
+  }
+  100% {
+    transform: scale(1) translateY(0) rotate(0deg);
+    filter: brightness(1);
+  }
+}
+
 @keyframes nekorin-wobble {
   0%, 100% { transform: translateY(0) scale(1, 1); }
   25% { transform: translateY(-3px) scale(1.025, 0.975); }
@@ -444,102 +508,22 @@ footer {
   75% { transform: translateY(-2px) scale(1.02, 0.985); }
 }
 
-/* タップしたときの「ぐっ → ぴょん！ → ぽよん」 */
-.pet-image.jump {
-  animation: nekorin-tap-jump 0.65s cubic-bezier(0.28, 0.84, 0.42, 1) !important;
+/* タップしたときの「むにっ→ぴょんっ！」一体型アニメーション */
+.pet-image.tap-bounce {
+  animation: nekorin-tap-bounce 0.65s cubic-bezier(0.25, 1, 0.5, 1) !important;
 }
 
-@keyframes nekorin-tap-jump {
-  0%   { transform: translateY(0) scale(1, 1); }
-  16%  { transform: translateY(4px) scale(1.18, 0.78); }
-  45%  { transform: translateY(-42px) scale(0.9, 1.12); }
-  72%  { transform: translateY(0) scale(1.12, 0.88); }
-  88%  { transform: translateY(-6px) scale(0.97, 1.03); }
+@keyframes nekorin-tap-bounce {
+  0% { transform: translateY(0) scale(1, 1); }
+  18% { transform: translateY(4px) scale(1.18, 0.78); }
+  48% { transform: translateY(-38px) scale(0.9, 1.12); }
+  76% { transform: translateY(2px) scale(1.08, 0.92); }
   100% { transform: translateY(0) scale(1, 1); }
 }
 
-/* 進化したときの豪華モーション */
-.pet.pet-evolve .pet-image {
-  transform-origin: center center;
-  animation: pet-evolution 1.25s cubic-bezier(0.22, 1, 0.36, 1) !important;
-}
-
-@keyframes pet-evolution {
-  0% {
-    transform: scale(0.45) rotate(-12deg);
-    opacity: 0.2;
-    filter: brightness(2.4) drop-shadow(0 0 24px #fff6b3);
-  }
-  35% {
-    transform: scale(1.28) rotate(8deg);
-    opacity: 1;
-    filter: brightness(1.8) drop-shadow(0 0 28px #ffe47a);
-  }
-  58% {
-    transform: scale(0.92) rotate(-4deg);
-    filter: brightness(1.25) drop-shadow(0 0 14px #d5c6ff);
-  }
-  78% {
-    transform: scale(1.08) rotate(2deg);
-    filter: brightness(1.08);
-  }
-  100% {
-    transform: scale(1) rotate(0deg);
-    opacity: 1;
-    filter: none;
-  }
-}
-
-/* 進化時の光のリング＆キラキラ星エフェクト */
-.evolution-ring {
-  position: absolute;
-  width: 110px;
-  height: 110px;
-  border-radius: 50%;
-  border: 4px solid rgba(255, 248, 196, 0.95);
-  box-shadow: 0 0 22px rgba(255, 224, 115, 0.85), inset 0 0 18px rgba(255, 255, 255, 0.8);
-  pointer-events: none;
-  z-index: 1;
-  animation: evolution-ring-expand 1.1s ease-out forwards;
-}
-
-@keyframes evolution-ring-expand {
-  0% {
-    transform: scale(0.4);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(2.4);
-    opacity: 0;
-  }
-}
-
-.evolution-sparkle {
-  position: absolute;
-  font-size: 20px;
-  pointer-events: none;
-  z-index: 3;
-  animation: evolution-sparkle-fly 1.15s ease-out forwards;
-}
-
-@keyframes evolution-sparkle-fly {
-  0% {
-    transform: translate(0, 0) scale(0.4) rotate(0deg);
-    opacity: 1;
-  }
-  70% {
-    opacity: 1;
-  }
-  100% {
-    transform: translate(var(--tx), var(--ty)) scale(1.25) rotate(180deg);
-    opacity: 0;
-  }
-}
-
-/* 引っ張り中＆バネ戻り中はCSSアニメを一時停止 */
 .pet-image.dragging,
 .pet-image.springing {
-  transform-origin: center center;
   animation: none !important;
+  transform-origin: center center !important;
   will-change: transform;
 }
