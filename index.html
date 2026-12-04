@@ -18,32 +18,6 @@
 </head>
 <body>
 
-  <!-- ねこりん用のフィルター -->
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="0"
-    height="0"
-    style="position:absolute"
-    aria-hidden="true"
-  >
-    <filter id="nekorin-gel" x="-20%" y="-20%" width="140%" height="140%">
-      <feTurbulence
-        type="fractalNoise"
-        baseFrequency="0.015"
-        numOctaves="2"
-        seed="3"
-        result="noise"
-      />
-      <feDisplacementMap
-        in="SourceGraphic"
-        in2="noise"
-        scale="2"
-        xChannelSelector="R"
-        yChannelSelector="G"
-      />
-    </filter>
-  </svg>
-
   <main class="app">
     <header>
       <p class="eyebrow">SLEEP PARTNER</p>
@@ -51,8 +25,9 @@
       <p>ねこりんを引っ張ったり、睡眠を記録して育てよう</p>
     </header>
 
-    <section class="pet-card">
-      <p>あなたのパートナー（引っ張ってみよう！）</p>
+    <!-- ねこりん表示エリア -->
+    <section id="petCard" class="pet-card">
+      <p>あなたのパートナー（タップや引っ張りをしてみよう！）</p>
       <div id="pet" class="pet"></div>
       <h2 id="petName">ねこりん</h2>
       <p id="petMood">あなたの記録を待っているよ</p>
@@ -63,29 +38,13 @@
       <div class="progress"><div id="xpBar"></div></div>
     </section>
 
-    <!-- AI睡眠診断セクション -->
-    <section class="card ai-card">
-      <div class="ai-header">
-        <h2>🤖 睡眠診断AI</h2>
+    <!-- 睡眠記録セクション（すぐ上に配置して登録→進化がすぐ見れる！） -->
+    <section class="card sleep-card">
+      <div class="sleep-card-header">
+        <h2>睡眠を記録しよう</h2>
         <span id="targetSleepBadge" class="target-badge">目標：未設定</span>
       </div>
-      <p class="ai-desc">いくつかの質問に答えると、あなたに合う理想の睡眠時間をAIが計算するよ。</p>
 
-      <div id="aiChatBox" class="ai-chat-box" hidden>
-        <div id="aiQuestion" class="ai-bubble"></div>
-        <div id="aiOptions" class="ai-options"></div>
-      </div>
-
-      <div id="aiResultBox" class="ai-result-box" hidden></div>
-
-      <button id="startAiButton" type="button" class="ai-btn">
-        AIに目標睡眠時間を診断してもらう
-      </button>
-    </section>
-
-    <!-- 睡眠記録セクション（便利機能追加） -->
-    <section class="card">
-      <h2>睡眠を記録しよう</h2>
       <form id="sleepForm">
         <div class="time-field">
           <div class="label-row">
@@ -122,6 +81,26 @@
       <p id="message" role="status"></p>
     </section>
 
+    <!-- AI睡眠診断セクション -->
+    <section class="card ai-card">
+      <div class="ai-header">
+        <h2>🤖 睡眠診断AI</h2>
+      </div>
+      <p class="ai-desc">いくつかの質問に答えると、あなたに合う理想の睡眠時間をAIが計算するよ。</p>
+
+      <div id="aiChatBox" class="ai-chat-box" hidden>
+        <div id="aiQuestion" class="ai-bubble"></div>
+        <div id="aiOptions" class="ai-options"></div>
+      </div>
+
+      <div id="aiResultBox" class="ai-result-box" hidden></div>
+
+      <button id="startAiButton" type="button" class="ai-btn">
+        AIに目標睡眠時間を診断してもらう
+      </button>
+    </section>
+
+    <!-- 記録履歴セクション -->
     <section class="card">
       <h2>きろくの森</h2>
       <div class="summary">
