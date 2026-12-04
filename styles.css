@@ -171,7 +171,6 @@ footer {
   transition: background 0.6s ease, box-shadow 0.4s ease;
 }
 
-/* おやすみ中の星空背景ドット */
 body.theme-sleeping .pet-card::before {
   content: "✦   ·    ✧      ·   ✦";
   position: absolute;
@@ -449,6 +448,7 @@ body.theme-sleeping .pet-card::before {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 8px;
 }
@@ -461,10 +461,20 @@ body.theme-sleeping .pet-card::before {
 .target-badge {
   background: var(--chip-bg);
   color: var(--chip-text);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
   padding: 5px 10px;
   border-radius: 999px;
+}
+
+.guideline-chip {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--sub-box-bg);
+  color: var(--text-muted);
+  border: 1px solid var(--chip-border);
 }
 
 /* AI診断カード */
@@ -512,12 +522,73 @@ body.theme-sleeping .pet-card::before {
 
 .ai-result-box {
   background: var(--sub-box-bg);
-  border-left: 4px solid var(--accent);
-  border-radius: 12px;
-  padding: 12px 14px;
+  border: 1px solid var(--chip-border);
+  border-radius: 16px;
+  padding: 14px;
   margin-top: 12px;
   font-size: 13px;
   line-height: 1.6;
+}
+
+.ai-result-title {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.plan-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.plan-box {
+  background: var(--card-bg);
+  border: 1px solid var(--chip-border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  text-align: center;
+}
+
+.plan-box.minimum {
+  border: 2px solid var(--accent);
+}
+
+.plan-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.plan-hours {
+  display: block;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--accent);
+}
+
+.plan-sub {
+  display: block;
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.ai-advice-text {
+  margin: 0 0 8px;
+  color: var(--text-main);
+}
+
+.ai-rule-note {
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px dashed var(--chip-border);
+  font-size: 12px;
+  color: var(--text-muted);
 }
 
 .ai-btn {
@@ -596,6 +667,7 @@ body.theme-sleeping input[type="time"] {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   margin-top: 12px;
   padding: 10px 14px;
   background: var(--sub-box-bg);
@@ -616,6 +688,12 @@ body.theme-sleeping input[type="time"] {
   border-radius: 999px;
   background: var(--chip-bg);
   color: var(--chip-text);
+  white-space: nowrap;
+}
+
+.preview-xp.ideal {
+  background: #fef3c7;
+  color: #92400e;
 }
 
 .preview-xp.minus {
@@ -738,7 +816,6 @@ footer {
   display: block;
 }
 
-/* おやすみ中のゆったり寝息アニメーション */
 body.theme-sleeping .pet-image {
   animation: nekorin-sleep-breathe 3.8s ease-in-out infinite;
   filter: brightness(0.92);
@@ -749,7 +826,6 @@ body.theme-sleeping .pet-image {
   50% { transform: translateY(0) scale(0.98, 1.03); }
 }
 
-/* 進化したときの豪華アニメーション */
 .pet.pet-evolve .pet-image {
   animation: pet-evolution 1.25s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
 }
@@ -784,7 +860,6 @@ body.theme-sleeping .pet-image {
   75% { transform: translateY(-2px) scale(1.02, 0.985); }
 }
 
-/* タップしたときの「むにっ→ぴょんっ！」一体型アニメーション */
 .pet-image.tap-bounce {
   animation: nekorin-tap-bounce 0.65s cubic-bezier(0.25, 1, 0.5, 1) !important;
 }
