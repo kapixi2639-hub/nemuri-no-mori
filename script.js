@@ -2,6 +2,9 @@ const form = document.getElementById("sleepForm");
 const message = document.getElementById("message");
 const historyBox = document.getElementById("history");
 const pet = document.getElementById("pet");
+const petCard = document.getElementById("petCard");
+const evolveFlash = document.getElementById("evolveFlash");
+const evolveParticles = document.getElementById("evolveParticles");
 const bedtimeInput = document.getElementById("bedtime");
 const wakeTimeInput = document.getElementById("wakeTime");
 
@@ -162,9 +165,12 @@ function getLevel(totalXP) {
   return Math.min(8, Math.floor(totalXP / 100) + 1);
 }
 
-function createFallbackPet(svgNS, stageIndex) {
-  const g = document.createElementNS(svgNS, "g");
-  g.classList.add("pet-image");
+// 画像読み込み失敗時のフォールバックSVG
+function createFallbackElement(stageIndex) {
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("viewBox", "0 0 200 200");
+  svg.classList.add("pet-image");
 
   const body = document.createElementNS(svgNS, "ellipse");
   body.setAttribute("cx", "100");
@@ -208,11 +214,54 @@ function createFallbackPet(svgNS, stageIndex) {
   mouth.setAttribute("stroke-width", "3");
   mouth.setAttribute("stroke-linecap", "round");
 
-  g.append(leftEar, rightEar, body, eyeL, eyeR, mouth);
-  return g;
+  svg.append(leftEar, rightEar, body, eyeL, eyeR, mouth);
+  return svg;
+}
+
+// 進化時のキラキラエフェクト発生
+function triggerEvolutionEffect() {
+  petCard.classList.remove("evolving-glow");
+  evolveFlash.classList.remove("active");
+  evolveParticles.replaceChildren();
+
+  void petCard.offsetWidth;
+  petCard.classList.add("evolving-glow");
+  evolveFlash.classList.add("active");
+
+  const icons = ["✨", "⭐", "💫", "🌟", "✨", "⭐", "💫", "🌟", "✨", "⭐"];
+  icons.forEach((icon, i) => {
+    const span = document.createElement("span");
+    span.className = "sparkle";
+    span.textContent = icon;
+
+    const angle = (Math.PI * 2 * i) / icons.length + (Math.random() * 0.3 - 0.15);
+    const distance = 75 + Math.random() * 45;
+    const tx = Math.cos(angle) * distance;
+    const ty = Math.sin(angle) * distance;
+
+    span.style.setProperty("--tx", `${tx.toFixed(1)}px`);
+    span.style.setProperty("--ty", `${ty.toFixed(1)}px`);
+    span.style.animationDelay = `${(i * 0.03).toFixed(2)}s`;
+
+    evolveParticles.appendChild(span);
+  });
+
+  setTimeout(() => {
+    pet.classList.remove("pet-evolve");
+    petCard.classList.remove("evolving-glow");
+    evolveFlash.classList.remove("active");
+    evolveParticles.replaceChildren();
+  }, 1400);
 }
 
 function render(showEvolution = false) {
+  stopSpringAnimation();
+  currentX = 0;
+  currentY = 0;
+  isPointerDown = false;
+  isDragging = false;
+  currentImage = null;
+
   const totalXP = calculateTotalXP(records);
   const level = getLevel(totalXP);
   const currentXP = level === 8 ? 100 : totalXP % 100;
@@ -234,35 +283,27 @@ function render(showEvolution = false) {
   const petName = document.getElementById("petName");
   const petMood = document.getElementById("petMood");
 
-  const svgNS = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(svgNS, "svg");
-  svg.setAttribute("viewBox", "0 0 200 200");
-  svg.classList.add("pet-svg");
+  // 通常のimg要素を使うことで、222〜777でも変形座標がズレないようにする
+  const img = document.createElement("img");
+  img.src = stage.image;
+  img.alt = stage.name;
+  img.draggable = false;
+  img.className = "pet-image";
 
-  const image = document.createElementNS(svgNS, "image");
-  image.setAttribute("href", stage.image);
-  image.setAttribute("x", "10");
-  image.setAttribute("y", "10");
-  image.setAttribute("width", "180");
-  image.setAttribute("height", "180");
-  image.setAttribute("preserveAspectRatio", "xMidYMid meet");
-  image.classList.add("pet-image");
-
-  image.addEventListener("error", () => {
-    const fallback = createFallbackPet(svgNS, stageIndex);
-    svg.replaceChildren(fallback);
+  img.addEventListener("error", () => {
+    const fallback = createFallbackElement(stageIndex);
+    pet.replaceChildren(fallback);
   });
 
-  svg.appendChild(image);
-  pet.replaceChildren(svg);
-
+  pet.replaceChildren(img);
   petName.textContent = stage.name;
 
   if (showEvolution) {
-    petMood.textContent = `進化したよ！第${stageIndex + 1}段階になったよ！`;
+    petMood.textContent = `✨ 進化したよ！第${stageIndex + 1}段階になったよ！`;
     pet.classList.remove("pet-evolve");
     void pet.offsetWidth;
     pet.classList.add("pet-evolve");
+    triggerEvolutionEffect();
   } else {
     petMood.textContent =
       stageIndex === 0
@@ -378,15 +419,21 @@ form.addEventListener("submit", event => {
   }
 
   const newLevel = getLevel(calculateTotalXP(records));
+  const evolved = newLevel > oldLevel;
 
-  render(newLevel > oldLevel);
+  render(evolved);
 
   message.classList.toggle("warning", isWarning);
   if (newLevel === 8 && oldLevel < 8) {
-    message.textContent = "最終進化だよ！おめでとう！";
+    message.textContent = "🎉 最終進化だよ！おめでとう！";
+  } else if (evolved) {
+    message.textContent = `✨ Lv.${newLevel} に進化したよ！ ${feedbackText}`;
   } else {
     message.textContent = feedbackText;
   }
+
+  // 記録したあと、上のねこりん（と進化モーション）がすぐ見えるようにスクロール
+  petCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
 });
 
 document.getElementById("clearButton").addEventListener("click", () => {
@@ -522,7 +569,7 @@ startAiButton.addEventListener("click", () => {
 });
 
 // ==========================================
-// 🐱 ねこりん「びよーん！」バネ物理アクション
+// 🐱 ねこりん「びよーん！」＆タップ「ぴょん！」アクション
 // ==========================================
 let isPointerDown = false;
 let isDragging = false;
@@ -550,7 +597,7 @@ function applyStretchTransform(image, x, y) {
   }
 
   const angle = Math.atan2(y, x);
-  const stretch = 1 + Math.min(0.55, dist * 0.0065);
+  const stretch = 1 + Math.min(0.45, dist * 0.0055);
   const squash = 1 / Math.sqrt(stretch);
 
   image.style.transform =
@@ -559,39 +606,23 @@ function applyStretchTransform(image, x, y) {
 
 function playTapAnimation(image) {
   stopSpringAnimation();
+  currentX = 0;
+  currentY = 0;
   image.style.transform = "";
-  image.classList.remove("jump", "squish", "springing", "dragging");
+  image.classList.remove("tap-bounce", "springing", "dragging");
   void image.offsetWidth;
-  image.classList.add("squish");
-
-  const onSquishEnd = (event) => {
-    if (event.animationName !== "nekorin-squish") return;
-    image.classList.remove("squish");
-    image.removeEventListener("animationend", onSquishEnd);
-
-    void image.offsetWidth;
-    image.classList.add("jump");
-  };
-
-  const onJumpEnd = (event) => {
-    if (event.animationName !== "nekorin-jump") return;
-    image.classList.remove("jump");
-    image.removeEventListener("animationend", onJumpEnd);
-  };
-
-  image.addEventListener("animationend", onSquishEnd);
-  image.addEventListener("animationend", onJumpEnd);
+  image.classList.add("tap-bounce");
 }
 
 function startSpringReturn(image) {
   stopSpringAnimation();
-  image.classList.remove("dragging", "jump", "squish");
+  image.classList.remove("dragging", "tap-bounce");
   image.classList.add("springing");
 
   velX = 0;
   velY = 0;
   const stiffness = 0.22;
-  const damping = 0.76;
+  const damping = 0.74;
 
   function step() {
     const forceX = -currentX * stiffness;
@@ -606,7 +637,7 @@ function startSpringReturn(image) {
     const speed = Math.hypot(velX, velY);
     const dist = Math.hypot(currentX, currentY);
 
-    if (dist < 0.3 && speed < 0.3) {
+    if (dist < 0.35 && speed < 0.35) {
       currentX = 0;
       currentY = 0;
       image.style.transform = "";
@@ -618,12 +649,15 @@ function startSpringReturn(image) {
     const refX = dist > 2 ? currentX : velX * 3;
     const refY = dist > 2 ? currentY : velY * 3;
     const refDist = Math.hypot(refX, refY);
+
     if (refDist >= 0.5) {
       const angle = Math.atan2(refY, refX);
-      const stretch = 1 + Math.min(0.45, refDist * 0.0065);
+      const stretch = 1 + Math.min(0.4, refDist * 0.0055);
       const squash = 1 / Math.sqrt(stretch);
       image.style.transform =
         `translate(${currentX}px, ${currentY}px) rotate(${angle}rad) scale(${stretch}, ${squash}) rotate(${-angle}rad)`;
+    } else {
+      image.style.transform = `translate(${currentX}px, ${currentY}px)`;
     }
 
     springFrameId = requestAnimationFrame(step);
@@ -656,13 +690,13 @@ pet.addEventListener("pointermove", (event) => {
 
   if (!isDragging && Math.hypot(rawDx, rawDy) > 6) {
     isDragging = true;
-    currentImage.classList.remove("jump", "squish", "springing");
+    currentImage.classList.remove("tap-bounce", "springing");
     currentImage.classList.add("dragging");
   }
 
   if (!isDragging) return;
 
-  const maxPull = 85;
+  const maxPull = 80;
   const dist = Math.hypot(rawDx, rawDy);
   const resistedDist = maxPull * Math.tanh(dist / 110);
   const ratio = dist > 0 ? resistedDist / dist : 0;
@@ -695,6 +729,5 @@ function finishTouch(event) {
 
 pet.addEventListener("pointerup", finishTouch);
 pet.addEventListener("pointercancel", finishTouch);
-window.addEventListener("pointerup", finishTouch);
 
 render();
