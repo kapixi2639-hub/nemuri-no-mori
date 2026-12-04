@@ -16,24 +16,54 @@
   <link rel="stylesheet" href="styles.css">
   <script type="module" src="script.js"></script>
 </head>
-<body>
+<body class="theme-day">
   <main class="app">
     <header>
-      <p class="eyebrow">SLEEP PARTNER</p>
+      <div class="header-top">
+        <p class="eyebrow">SLEEP PARTNER</p>
+        <span id="timePeriodBadge" class="time-badge">☀️ お昼の森</span>
+      </div>
       <h1>ねむりの森</h1>
       <p>ねこりんを引っ張ったり、睡眠を記録して育てよう</p>
     </header>
 
     <!-- パートナー表示エリア -->
     <section id="petCard" class="pet-card">
-      <p>あなたのパートナー（タップや引っ張りを試そう！）</p>
+      <!-- ねこりんのセリフ吹き出し -->
+      <div id="petSpeech" class="pet-speech">あなたの記録を待っているよ</div>
+
       <div class="pet-stage">
         <div id="evolveFlash" class="evolve-flash"></div>
         <div id="evolveParticles" class="evolve-particles"></div>
+        <div id="sleepZzz" class="sleep-zzz" hidden>
+          <span>💤</span>
+          <span>💤</span>
+        </div>
         <div id="pet" class="pet"></div>
       </div>
+
       <h2 id="petName">ねこりん</h2>
-      <p id="petMood">あなたの記録を待っているよ</p>
+      <p id="petMood">タップや引っ張りを試そう！</p>
+
+      <!-- これから寝る！／おはよう！ワンタップボタン -->
+      <div class="sleep-action-area">
+        <button id="sleepNowBtn" type="button" class="sleep-now-btn">
+          🌙 これから寝る！
+        </button>
+
+        <div id="sleepingControls" class="sleeping-controls" hidden>
+          <p id="sleepingStatusText" class="sleeping-status">23:00 からおやすみ中…</p>
+          <div class="sleeping-btn-row">
+            <button id="wakeUpRecordBtn" type="button" class="wake-record-btn">
+              ☀️ おはよう！（記録する）
+            </button>
+            <button id="cancelSleepBtn" type="button" class="cancel-sleep-btn">
+              やめる
+            </button>
+          </div>
+        </div>
+      </div>
+
       <div class="level-row">
         <strong id="level">Lv.1</strong>
         <span id="xpText">0 / 100 XP</span>
@@ -78,7 +108,7 @@
           <span id="previewXp" class="preview-xp">+20 XP</span>
         </div>
 
-        <button type="submit">睡眠を記録する</button>
+        <button type="submit" class="primary-btn">睡眠を記録する</button>
       </form>
       <p id="message" role="status"></p>
     </section>
