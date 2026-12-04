@@ -290,19 +290,11 @@ function formatHours(hours) {
   return m === 0 ? `${h}時間` : `${h}時間${m}分`;
 }
 
-// 2段階目標（「理想時間」と「最低ライン」）に基づく現実的なXP評価
+// 2段階目標（「理想時間」と「現実的な最低ライン」）に基づくXP評価
 function evaluateSleepXp(hours) {
-  if (!targetPlan) {
-    if (hours < 6) {
-      return { xpDelta: -10, status: "minus", badgeText: "寝不足注意 -10 XP" };
-    }
-    if (hours >= 8) {
-      return { xpDelta: 30, status: "ideal", badgeText: "たっぷり！ +30 XP" };
-    }
-    return { xpDelta: 20, status: "normal", badgeText: "+20 XP" };
-  }
-
-  const { idealHours, minGoalHours } = targetPlan;
+  // AI診断未実行時のデフォルトも現実的なライン（6.5時間合格・8時間理想）にする
+  const idealHours = targetPlan ? targetPlan.idealHours : 8.0;
+  const minGoalHours = targetPlan ? targetPlan.minGoalHours : 6.5;
 
   if (hours >= idealHours) {
     return { xpDelta: 35, status: "ideal", badgeText: "理想達成！ +35 XP" };
@@ -477,7 +469,7 @@ function render(showEvolution = false) {
   if (targetPlan) {
     badge.textContent = `最低 ${formatHours(targetPlan.minGoalHours)} / 理想 ${formatHours(targetPlan.idealHours)}`;
   } else {
-    badge.textContent = "目標：未設定";
+    badge.textContent = "最低 6時間30分 / 理想 8時間";
   }
 
   const stageIndex = Math.min(level - 1, stages.length - 1);
@@ -596,7 +588,7 @@ function recordSleepEntry(bedtime, wakeTime) {
       `${formatHours(hours)}を記録したよ！最低ラインをしっかり達成！ねこりんに +${xpDelta} XP 届いたよ！`;
   } else if (status === "minus") {
     isWarning = true;
-    const minStr = targetPlan ? formatHours(targetPlan.minGoalHours) : "6時間";
+    const minStr = targetPlan ? formatHours(targetPlan.minGoalHours) : "6時間30分";
     feedbackText =
       `${formatHours(hours)}を記録したよ。最低ライン（${minStr}）より1時間以上短かったため、` +
       `ねこりんの元気が少し減っちゃった…（${xpDelta} XP）`;
@@ -673,7 +665,7 @@ document.getElementById("clearButton").addEventListener("click", () => {
 });
 
 // ==========================================
-// 🤖 睡眠診断AI（厚労省ガイド2023・現実的な2段階プラン）
+// 🤖 睡眠診断AI（日本の学生の現実データ対応・2段階プラン）
 // ==========================================
 const aiQuestions = [
   {
@@ -684,31 +676,28 @@ const aiQuestions = [
         ageGroup: "highschool",
         ageLabel: "中高生",
         guidelineRange: "8〜10時間",
-        baseIdeal: 8.5,
-        baseMin: 7.5
+        baseIdeal: 8.0
       },
       {
         label: "大学生・専門学生（19〜22歳）",
         ageGroup: "university",
         ageLabel: "大学生・専門学生",
         guidelineRange: "7〜9時間",
-        baseIdeal: 8.0,
-        baseMin: 7.0
+        baseIdeal: 7.5
       },
       {
         label: "社会人・大人",
         ageGroup: "adult",
         ageLabel: "大人",
         guidelineRange: "6〜8時間",
-        baseIdeal: 7.5,
-        baseMin: 6.5
+        baseIdeal: 7.0
       }
     ]
   },
   {
     text: "Q2. 今の平日の平均睡眠時間はどれくらい？",
     options: [
-      { label: "6時間未満（かなり短い）", currentAvg: 5.5 },
+      { label: "6時間未満（5時間台など）", currentAvg: 5.5 },
       { label: "6〜7時間くらい", currentAvg: 6.5 },
       { label: "7〜8時間くらい", currentAvg: 7.5 },
       { label: "8時間以上しっかり寝ている", currentAvg: 8.5 }
@@ -772,18 +761,19 @@ function finishAiDiagnosis() {
   const fatigue = aiAnswers[2].fatigue;
   const debt = aiAnswers[3].debt;
 
-  // 1. 本来の理想時間（科学的推奨範囲の中で現実的な上限に設定）
-  const maxCap = profile.ageGroup === "highschool" ? 9.5 : profile.ageGroup === "university" ? 9.0 : 8.0;
-  const idealHours = Math.min(maxCap, profile.baseIdeal + (fatigue + debt >= 1.0 ? 0.5 : 0));
+  // 1. 本来の理想時間（無理のない範囲で 7〜8.5時間）
+  const idealHours = Math.min(8.5, profile.baseIdeal + (fatigue + debt >= 1.5 ? 0.5 : 0));
 
-  // 2. 現実的な最低ライン（今の睡眠時間から無理なく続けられる現実ライン）
-  let minGoalHours = profile.baseMin;
+  // 2. 現実的な最低ライン（今の睡眠時間に合わせたリアルな目標：6時間〜7.5時間）
+  let minGoalHours = 6.5;
   if (currentAvg <= 5.5) {
-    // 今6時間未満の人がいきなり7.5〜8時間は難しいため、まずは+1〜1.5時間の現実ラインからスタート
-    minGoalHours = Math.max(6.0, profile.baseMin - 0.5);
-  } else if (currentAvg >= 8.0 && fatigue === 0 && debt === 0) {
-    // すでに8時間以上寝ていて体調バッチリな人はそのペースを維持
-    minGoalHours = profile.baseMin + 0.5;
+    minGoalHours = 6.0; // 今5時間台なら「まずは6時間」から！
+  } else if (currentAvg <= 6.5) {
+    minGoalHours = 6.5; // 今6時間台なら「6時間30分」を死守！
+  } else if (currentAvg <= 7.5) {
+    minGoalHours = 7.0; // 今7時間台なら「7時間」をキープ！
+  } else {
+    minGoalHours = 7.5; // すでに8時間以上寝られている人向け
   }
 
   targetPlan = {
@@ -801,28 +791,23 @@ function finishAiDiagnosis() {
 
   let advice = "";
   if (profile.ageGroup === "highschool") {
-    if (currentAvg <= 5.5) {
-      advice =
-        `厚労省「健康づくりのための睡眠ガイド2023」では中高生は<strong>${profile.guidelineRange}</strong>が推奨されているよ。` +
-        `でも部活や勉強で毎日9時間寝るのは大変だから、まずは今より少しだけ早い<strong>最低 ${formatHours(minGoalHours)}</strong>を死守しよう！`;
-    } else {
-      advice =
-        `厚労省「健康づくりのための睡眠ガイド2023」では中高生は<strong>${profile.guidelineRange}</strong>が推奨されているよ。` +
-        `本来は<strong>${formatHours(idealHours)}</strong>寝るのがベストだけど、忙しい平日は<strong>最低でも ${formatHours(minGoalHours)}</strong>確保できれば合格ラインだよ！`;
-    }
+    advice =
+      `厚労省のガイドでは中高生は<strong>${profile.guidelineRange}</strong>が理想とされているけど、` +
+      `日本の高校生の平日平均は<strong>約6時間半</strong>で、部活や勉強があると毎日8時間はなかなか大変だよね。` +
+      `だから本当は<strong>${formatHours(idealHours)}</strong>寝るのがベストだけど、忙しい平日は<strong>最低でも ${formatHours(minGoalHours)}</strong>寝られればしっかり合格ラインだよ！`;
   } else {
     advice =
-      `厚労省「健康づくりのための睡眠ガイド2023」の目安は<strong>${profile.guidelineRange}</strong>だよ。` +
-      `理想は<strong>${formatHours(idealHours)}</strong>だけど、忙しい日でも<strong>最低 ${formatHours(minGoalHours)}</strong>をキープできればバッチリ！`;
+      `厚労省ガイドの目安は<strong>${profile.guidelineRange}</strong>だよ。` +
+      `本当は<strong>${formatHours(idealHours)}</strong>寝るのが理想だけど、忙しい日でも<strong>最低 ${formatHours(minGoalHours)}</strong>確保できればバッチリ！`;
   }
 
   if (debt >= 1.0) {
-    advice += " 休日に3時間以上寝だめしているのは「睡眠負債」がたまっているサインだから、平日の寝る時間を15〜30分早めるのが効果的だよ。";
+    advice += " 休日に3時間以上寝だめしているときは、平日の寝る時間を15分だけでも早めると月曜がすごくラクになるよ。";
   }
 
   aiResultBox.hidden = false;
   aiResultBox.innerHTML =
-    `<p class="ai-result-title">📊 ${profile.ageLabel}向け・あなた専用の睡眠プラン</p>` +
+    `<p class="ai-result-title">📊 ${profile.ageLabel}向け・現実的な2段階プラン</p>` +
     `<div class="plan-grid">` +
       `<div class="plan-box">` +
         `<span class="plan-label">🌟 本来の理想時間</span>` +
