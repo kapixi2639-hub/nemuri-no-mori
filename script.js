@@ -40,8 +40,8 @@ const stages = [
 ];
 
 let records = [];
-let targetSleepHours = null;
-let sleepStartTime = null; // 「これから寝る！」を押した時刻（"HH:MM"）
+let targetPlan = null; // { idealHours, minGoalHours, ageLabel, guidelineRange }
+let sleepStartTime = null;
 let speechResetTimer = null;
 
 try {
@@ -59,13 +59,18 @@ try {
   records = [];
 }
 
+// 2段階睡眠プランの読み込み
 try {
-  const savedTarget = localStorage.getItem("nemurin-target-sleep");
-  if (savedTarget !== null && !Number.isNaN(Number(savedTarget))) {
-    targetSleepHours = Number(savedTarget);
+  const savedPlan = JSON.parse(localStorage.getItem("nemurin-target-plan") || "null");
+  if (
+    savedPlan &&
+    typeof savedPlan.idealHours === "number" &&
+    typeof savedPlan.minGoalHours === "number"
+  ) {
+    targetPlan = savedPlan;
   }
 } catch {
-  targetSleepHours = null;
+  targetPlan = null;
 }
 
 try {
@@ -156,7 +161,6 @@ function updateEnvironmentAndSpeech(customSpeech = null) {
   timePeriodBadge.textContent = info.badge;
   petSpeech.textContent = customSpeech || info.speech;
 
-  // おやすみ中UIの切り替え
   if (sleepStartTime) {
     sleepNowBtn.hidden = true;
     sleepingControls.hidden = false;
@@ -180,7 +184,6 @@ function showTemporarySpeech(text, duration = 2600) {
   }, duration);
 }
 
-// 1分ごとに時間帯テーマを自動チェック
 setInterval(() => {
   if (!speechResetTimer) {
     updateEnvironmentAndSpeech();
@@ -228,7 +231,6 @@ wakeUpRecordBtn.addEventListener("click", () => {
 
   const hours = getSleepHours(sleepStartTime, nowStr);
 
-  // おやすみ状態を解除
   sleepStartTime = null;
   try {
     localStorage.removeItem("nemurin-sleep-start");
@@ -239,19 +241,17 @@ wakeUpRecordBtn.addEventListener("click", () => {
   updateSleepPreview();
   updateEnvironmentAndSpeech();
 
-  // すぐに押して0分などの場合は手動確認を促す
   if (hours < 0.05) {
     message.classList.add("warning");
     message.textContent = `おはよう！（${bedtimeInput.value} → ${nowStr}）時間が短すぎるため、下のフォームで時刻を調整して記録してね。`;
     return;
   }
 
-  // そのまま記録を実行！
   recordSleepEntry(bedtimeInput.value, wakeTimeInput.value);
 });
 
 // ==========================================
-// 睡眠計算・保存・表示処理
+// 睡眠計算・XP判定・保存・表示処理
 // ==========================================
 function saveRecords() {
   try {
@@ -290,18 +290,30 @@ function formatHours(hours) {
   return m === 0 ? `${h}時間` : `${h}時間${m}分`;
 }
 
+// 2段階目標（「理想時間」と「最低ライン」）に基づく現実的なXP評価
 function evaluateSleepXp(hours) {
-  if (targetSleepHours === null) {
-    return { xpDelta: 20, status: "normal" };
+  if (!targetPlan) {
+    if (hours < 6) {
+      return { xpDelta: -10, status: "minus", badgeText: "寝不足注意 -10 XP" };
+    }
+    if (hours >= 8) {
+      return { xpDelta: 30, status: "ideal", badgeText: "たっぷり！ +30 XP" };
+    }
+    return { xpDelta: 20, status: "normal", badgeText: "+20 XP" };
   }
-  const diff = hours - targetSleepHours;
-  if (diff <= -2) {
-    return { xpDelta: -15, status: "minus" };
-  } else if (diff >= 0) {
-    return { xpDelta: 30, status: "bonus" };
-  } else {
-    return { xpDelta: 20, status: "normal" };
+
+  const { idealHours, minGoalHours } = targetPlan;
+
+  if (hours >= idealHours) {
+    return { xpDelta: 35, status: "ideal", badgeText: "理想達成！ +35 XP" };
   }
+  if (hours >= minGoalHours) {
+    return { xpDelta: 25, status: "bonus", badgeText: "最低クリア +25 XP" };
+  }
+  if (hours >= minGoalHours - 1) {
+    return { xpDelta: 10, status: "normal", badgeText: "あと少し +10 XP" };
+  }
+  return { xpDelta: -10, status: "minus", badgeText: "寝不足注意 -10 XP" };
 }
 
 function updateSleepPreview() {
@@ -317,9 +329,10 @@ function updateSleepPreview() {
   const hours = getSleepHours(bedtimeInput.value, wakeTimeInput.value);
   previewDuration.textContent = formatHours(hours);
 
-  const { xpDelta, status } = evaluateSleepXp(hours);
+  const { status, badgeText } = evaluateSleepXp(hours);
   previewXp.classList.toggle("minus", status === "minus");
-  previewXp.textContent = xpDelta >= 0 ? `+${xpDelta} XP 予定` : `${xpDelta} XP 予定`;
+  previewXp.classList.toggle("ideal", status === "ideal");
+  previewXp.textContent = badgeText;
 }
 
 bedtimeInput.addEventListener("input", updateSleepPreview);
@@ -461,8 +474,8 @@ function render(showEvolution = false) {
   document.getElementById("xpBar").style.width = `${currentXP}%`;
 
   const badge = document.getElementById("targetSleepBadge");
-  if (targetSleepHours !== null) {
-    badge.textContent = `目標：${formatHours(targetSleepHours)}`;
+  if (targetPlan) {
+    badge.textContent = `最低 ${formatHours(targetPlan.minGoalHours)} / 理想 ${formatHours(targetPlan.idealHours)}`;
   } else {
     badge.textContent = "目標：未設定";
   }
@@ -575,17 +588,21 @@ function recordSleepEntry(bedtime, wakeTime) {
   let feedbackText = "";
   let isWarning = false;
 
-  if (status === "minus") {
-    isWarning = true;
+  if (status === "ideal") {
     feedbackText =
-      `${formatHours(hours)}を記録したよ。目標（${formatHours(targetSleepHours)}）より2時間以上短かったため、` +
-      `ねこりんの元気が少し減っちゃった…（-15 XP）`;
+      `${formatHours(hours)}を記録したよ！理想の睡眠時間をクリア！ねこりんに +${xpDelta} XP 届いたよ！`;
   } else if (status === "bonus") {
     feedbackText =
-      `${formatHours(hours)}を記録したよ！目標クリア！ねこりんに +30 XP 届いたよ！`;
+      `${formatHours(hours)}を記録したよ！最低ラインをしっかり達成！ねこりんに +${xpDelta} XP 届いたよ！`;
+  } else if (status === "minus") {
+    isWarning = true;
+    const minStr = targetPlan ? formatHours(targetPlan.minGoalHours) : "6時間";
+    feedbackText =
+      `${formatHours(hours)}を記録したよ。最低ライン（${minStr}）より1時間以上短かったため、` +
+      `ねこりんの元気が少し減っちゃった…（${xpDelta} XP）`;
   } else {
     feedbackText =
-      `${formatHours(hours)}を記録したよ！ねこりんに +20 XP 届いたよ！`;
+      `${formatHours(hours)}を記録したよ！最低ラインまであと少しだけど、記録えらい！（+${xpDelta} XP）`;
   }
 
   const record = {
@@ -609,12 +626,14 @@ function recordSleepEntry(bedtime, wakeTime) {
   render(evolved);
 
   if (!evolved) {
-    if (status === "bonus") {
-      showTemporarySpeech("ぐっすり眠れたね！目標達成すごいよ〜！🎉", 3200);
+    if (status === "ideal") {
+      showTemporarySpeech("理想の睡眠時間クリア！完璧すぎて感動〜！🌟", 3200);
+    } else if (status === "bonus") {
+      showTemporarySpeech("忙しい中で最低ライン達成えらいっ！✨", 3200);
     } else if (status === "minus") {
-      showTemporarySpeech("ちょっと睡眠不足かも…今夜はゆっくり休もうね💤", 3200);
+      showTemporarySpeech("かなり寝不足かも…今夜は早めに布団に入ろうね💤", 3200);
     } else {
-      showTemporarySpeech("記録ありがとう！今日も一緒にがんばろうね✨", 3000);
+      showTemporarySpeech("記録ありがとう！次は最低ラインを目指そうね🐾", 3000);
     }
   }
 
@@ -654,39 +673,61 @@ document.getElementById("clearButton").addEventListener("click", () => {
 });
 
 // ==========================================
-// 🤖 睡眠診断AI（対話型アシスタント）
+// 🤖 睡眠診断AI（厚労省ガイド2023・現実的な2段階プラン）
 // ==========================================
 const aiQuestions = [
   {
     text: "Q1. あなたの年齢（ライフステージ）に一番近いものはどれかな？",
     options: [
-      { label: "中学生・高校生（成長期）", baseHours: 8.5 },
-      { label: "大学生・専門学生", baseHours: 8.0 },
-      { label: "社会人・大人", baseHours: 7.5 }
+      {
+        label: "中学生・高校生（13〜18歳）",
+        ageGroup: "highschool",
+        ageLabel: "中高生",
+        guidelineRange: "8〜10時間",
+        baseIdeal: 8.5,
+        baseMin: 7.5
+      },
+      {
+        label: "大学生・専門学生（19〜22歳）",
+        ageGroup: "university",
+        ageLabel: "大学生・専門学生",
+        guidelineRange: "7〜9時間",
+        baseIdeal: 8.0,
+        baseMin: 7.0
+      },
+      {
+        label: "社会人・大人",
+        ageGroup: "adult",
+        ageLabel: "大人",
+        guidelineRange: "6〜8時間",
+        baseIdeal: 7.5,
+        baseMin: 6.5
+      }
     ]
   },
   {
-    text: "Q2. 普段、朝起きたときの気分はどう？",
+    text: "Q2. 今の平日の平均睡眠時間はどれくらい？",
     options: [
-      { label: "スッキリ起きられる！", adjust: 0 },
-      { label: "少し眠いけどなんとか起きられる", adjust: 0.5 },
-      { label: "すごく眠くて起きるのがつらい…", adjust: 1.0 }
+      { label: "6時間未満（かなり短い）", currentAvg: 5.5 },
+      { label: "6〜7時間くらい", currentAvg: 6.5 },
+      { label: "7〜8時間くらい", currentAvg: 7.5 },
+      { label: "8時間以上しっかり寝ている", currentAvg: 8.5 }
     ]
   },
   {
-    text: "Q3. 休日は平日よりどれくらい長く寝ちゃう？",
+    text: "Q3. 朝起きたときの気分や、日中の眠気はどう？",
     options: [
-      { label: "平日とほぼ同じ（差は1時間以内）", adjust: 0 },
-      { label: "1〜2時間くらい長く寝る", adjust: 0.5 },
-      { label: "3時間以上長く寝ってしまう（寝だめ）", adjust: 1.0 }
+      { label: "朝スッキリ起きられて、日中も眠くない", fatigue: 0 },
+      { label: "少し眠い・昼食後などに眠くなることがある", fatigue: 0.5 },
+      { label: "朝つらくて、授業や仕事中も強い眠気がある", fatigue: 1.0 }
     ]
   },
   {
-    text: "Q4. 日中（授業中や仕事中）に強い眠気を感じることはある？",
+    text: "Q4. 休日は平日よりどれくらい長く寝ちゃう？（寝だめチェック）",
     options: [
-      { label: "ほとんどない", adjust: 0 },
-      { label: "昼食後などにたまにある", adjust: 0.25 },
-      { label: "毎日かなり眠くなる", adjust: 0.75 }
+      { label: "平日とほぼ同じ（差は1時間以内）", debt: 0 },
+      { label: "1〜2時間くらい長く寝る", debt: 0.5 },
+      { label: "3時間以上長く寝てしまう", debt: 1.0 }
     ]
   }
 ];
@@ -726,34 +767,76 @@ function showAiQuestion(index) {
 function finishAiDiagnosis() {
   aiChatBox.hidden = true;
 
-  const base = aiAnswers[0].baseHours;
-  const extra = aiAnswers.slice(1).reduce((sum, ans) => sum + (ans.adjust || 0), 0);
-  const rawHours = base + extra;
-  const recommended = Math.min(10, Math.max(6.5, Math.round(rawHours * 2) / 2));
+  const profile = aiAnswers[0];
+  const currentAvg = aiAnswers[1].currentAvg;
+  const fatigue = aiAnswers[2].fatigue;
+  const debt = aiAnswers[3].debt;
 
-  targetSleepHours = recommended;
+  // 1. 本来の理想時間（科学的推奨範囲の中で現実的な上限に設定）
+  const maxCap = profile.ageGroup === "highschool" ? 9.5 : profile.ageGroup === "university" ? 9.0 : 8.0;
+  const idealHours = Math.min(maxCap, profile.baseIdeal + (fatigue + debt >= 1.0 ? 0.5 : 0));
+
+  // 2. 現実的な最低ライン（今の睡眠時間から無理なく続けられる現実ライン）
+  let minGoalHours = profile.baseMin;
+  if (currentAvg <= 5.5) {
+    // 今6時間未満の人がいきなり7.5〜8時間は難しいため、まずは+1〜1.5時間の現実ラインからスタート
+    minGoalHours = Math.max(6.0, profile.baseMin - 0.5);
+  } else if (currentAvg >= 8.0 && fatigue === 0 && debt === 0) {
+    // すでに8時間以上寝ていて体調バッチリな人はそのペースを維持
+    minGoalHours = profile.baseMin + 0.5;
+  }
+
+  targetPlan = {
+    idealHours,
+    minGoalHours,
+    ageLabel: profile.ageLabel,
+    guidelineRange: profile.guidelineRange
+  };
+
   try {
-    localStorage.setItem("nemurin-target-sleep", String(recommended));
+    localStorage.setItem("nemurin-target-plan", JSON.stringify(targetPlan));
   } catch {
     // 無視
   }
 
-  const minAllowed = Math.max(4, recommended - 2);
-
   let advice = "";
-  if (extra >= 1.5) {
-    advice = "普段少し睡眠不足（睡眠負債）がたまっているみたい！まずは寝る時間を30分早めることから意識してみよう。";
-  } else if (extra >= 0.5) {
-    advice = "まずまずのリズムだけど、あと少し睡眠を足すと日中の集中力がぐっと上がるよ！";
+  if (profile.ageGroup === "highschool") {
+    if (currentAvg <= 5.5) {
+      advice =
+        `厚労省「健康づくりのための睡眠ガイド2023」では中高生は<strong>${profile.guidelineRange}</strong>が推奨されているよ。` +
+        `でも部活や勉強で毎日9時間寝るのは大変だから、まずは今より少しだけ早い<strong>最低 ${formatHours(minGoalHours)}</strong>を死守しよう！`;
+    } else {
+      advice =
+        `厚労省「健康づくりのための睡眠ガイド2023」では中高生は<strong>${profile.guidelineRange}</strong>が推奨されているよ。` +
+        `本来は<strong>${formatHours(idealHours)}</strong>寝るのがベストだけど、忙しい平日は<strong>最低でも ${formatHours(minGoalHours)}</strong>確保できれば合格ラインだよ！`;
+    }
   } else {
-    advice = "すごく理想的な睡眠リズムがとれているね！このペースをキープしよう。";
+    advice =
+      `厚労省「健康づくりのための睡眠ガイド2023」の目安は<strong>${profile.guidelineRange}</strong>だよ。` +
+      `理想は<strong>${formatHours(idealHours)}</strong>だけど、忙しい日でも<strong>最低 ${formatHours(minGoalHours)}</strong>をキープできればバッチリ！`;
+  }
+
+  if (debt >= 1.0) {
+    advice += " 休日に3時間以上寝だめしているのは「睡眠負債」がたまっているサインだから、平日の寝る時間を15〜30分早めるのが効果的だよ。";
   }
 
   aiResultBox.hidden = false;
   aiResultBox.innerHTML =
-    `<strong>✨ AI診断結果：あなたの目標は「${formatHours(recommended)}」</strong><br>` +
-    `${advice}<br>` +
-    `※ これから<strong>${formatHours(minAllowed)}以下</strong>（目標から-2時間）だとねこりんのXPが減り、それより多く寝るとXPが増えるよ！`;
+    `<p class="ai-result-title">📊 ${profile.ageLabel}向け・あなた専用の睡眠プラン</p>` +
+    `<div class="plan-grid">` +
+      `<div class="plan-box">` +
+        `<span class="plan-label">🌟 本来の理想時間</span>` +
+        `<span class="plan-hours">${formatHours(idealHours)}</span>` +
+        `<span class="plan-sub">達成で +35 XP</span>` +
+      `</div>` +
+      `<div class="plan-box minimum">` +
+        `<span class="plan-label">🛡️ 最低でも寝よう！</span>` +
+        `<span class="plan-hours">${formatHours(minGoalHours)}</span>` +
+        `<span class="plan-sub">達成で +25 XP</span>` +
+      `</div>` +
+    `</div>` +
+    `<p class="ai-advice-text">${advice}</p>` +
+    `<p class="ai-rule-note">※ <strong>${formatHours(minGoalHours)}以上</strong>寝ればしっかりプラス評価！それより少し短くても（${formatHours(Math.max(4, minGoalHours - 1))}まで）+10 XP もらえるよ。</p>`;
 
   startAiButton.textContent = "もう一度AI診断をする";
   render();
