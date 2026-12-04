@@ -18,6 +18,17 @@ const sleepingStatusText = document.getElementById("sleepingStatusText");
 const wakeUpRecordBtn = document.getElementById("wakeUpRecordBtn");
 const cancelSleepBtn = document.getElementById("cancelSleepBtn");
 
+// 🔍 アッププレビューモーダル関連要素
+const openPreviewBtn = document.getElementById("openPreviewBtn");
+const previewModal = document.getElementById("previewModal");
+const previewBackdrop = document.getElementById("previewBackdrop");
+const closePreviewBtn = document.getElementById("closePreviewBtn");
+const previewPet = document.getElementById("previewPet");
+const previewSpeech = document.getElementById("previewSpeech");
+const previewStageTag = document.getElementById("previewStageTag");
+const previewParticles = document.getElementById("previewParticles");
+const toggleTurnBtn = document.getElementById("toggleTurnBtn");
+
 // PWA（Service Worker）の登録
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
@@ -27,22 +38,309 @@ if ("serviceWorker" in navigator) {
   });
 }
 
-// オリジナルキャラクター
+// オリジナルキャラクター（正面＆後ろ姿対応）
 const stages = [
-  { image: "111.png", name: "ねこりん" },
-  { image: "222.png", name: "ねこりん" },
-  { image: "333.png", name: "ねこりん" },
-  { image: "444.png", name: "ねこりん" },
-  { image: "555.png", name: "ねこりん" },
-  { image: "666.png", name: "ねこりん" },
-  { image: "777.png", name: "ねこりん" },
-  { image: "888.png", name: "ねこりん" }
+  { image: "111.png", backImage: "111_back.png", name: "ねこりん" },
+  { image: "222.png", backImage: "222_back.png", name: "ねこりん" },
+  { image: "333.png", backImage: "333_back.png", name: "ねこりん" },
+  { image: "444.png", backImage: "444_back.png", name: "ねこりん" },
+  { image: "555.png", backImage: "555_back.png", name: "ねこりん" },
+  { image: "666.png", backImage: "666_back.png", name: "ねこりん" },
+  { image: "777.png", backImage: "777_back.png", name: "ねこりん" },
+  { image: "888.png", backImage: "888_back.png", name: "ねこりん" }
 ];
 
 let records = [];
-let targetPlan = null; // { idealHours, minGoalHours, ageLabel, guidelineRange }
+let targetPlan = null;
 let sleepStartTime = null;
 let speechResetTimer = null;
+let isBackView = false;
+
+// ==========================================
+// 🎨 白背景の自動透過＆8段階シート自動切り抜きエンジン
+// ==========================================
+const transparentImageCache = new Map();
+const backSheetCache = new Map();
+
+function removeOuterWhiteFromCanvas(canvas) {
+  const w = canvas.width;
+  const h = canvas.height;
+  const ctx = canvas.getContext("2d");
+  const imageData = ctx.getImageData(0, 0, w, h);
+  const data = imageData.data;
+
+  const isNearWhite = (idx) => {
+    const r = data[idx];
+    const g = data[idx + 1];
+    const b = data[idx + 2];
+    const a = data[idx + 3];
+    return a > 200 && r >= 232 && g >= 232 && b >= 232;
+  };
+
+  const corners = [
+    0,
+    (w - 1) * 4,
+    (h - 1) * w * 4,
+    ((h - 1) * w + (w - 1)) * 4
+  ];
+  if (!corners.some(isNearWhite)) {
+    return;
+  }
+
+  const visited = new Uint8Array(w * h);
+  const queue = new Int32Array(w * h);
+  let head = 0;
+  let tail = 0;
+
+  const pushPixel = (x, y) => {
+    if (x < 0 || x >= w || y < 0 || y >= h) return;
+    const pos = y * w + x;
+    if (visited[pos]) return;
+    if (!isNearWhite(pos * 4)) return;
+    visited[pos] = 1;
+    queue[tail++] = pos;
+  };
+
+  for (let x = 0; x < w; x++) {
+    pushPixel(x, 0);
+    pushPixel(x, h - 1);
+  }
+  for (let y = 0; y < h; y++) {
+    pushPixel(0, y);
+    pushPixel(w - 1, y);
+  }
+
+  while (head < tail) {
+    const pos = queue[head++];
+    const x = pos % w;
+    const y = (pos - x) / w;
+    data[pos * 4 + 3] = 0;
+
+    pushPixel(x + 1, y);
+    pushPixel(x - 1, y);
+    pushPixel(x, y + 1);
+    pushPixel(x, y - 1);
+  }
+
+  // 輪郭のフチの白いジャギーを滑らかに馴染ませる
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const pos = y * w + x;
+      if (visited[pos]) continue;
+      const idx = pos * 4;
+      if (data[idx] >= 205 && data[idx + 1] >= 205 && data[idx + 2] >= 205) {
+        if (
+          visited[pos - 1] ||
+          visited[pos + 1] ||
+          visited[pos - w] ||
+          visited[pos + w]
+        ) {
+          data[idx + 3] = Math.min(data[idx + 3], 85);
+        }
+      }
+    }
+  }
+
+  ctx.putImageData(imageData, 0, 0);
+}
+
+function getAutoTransparentDataUrl(src) {
+  if (transparentImageCache.has(src)) {
+    return transparentImageCache.get(src);
+  }
+
+  const promise = new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+
+    img.onload = () => {
+      try {
+        const w = img.naturalWidth;
+        const h = img.naturalHeight;
+        if (!w || !h) {
+          resolve(src);
+          return;
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0);
+
+        removeOuterWhiteFromCanvas(canvas);
+        resolve(canvas.toDataURL("image/png"));
+      } catch {
+        resolve(src);
+      }
+    };
+
+    img.onerror = () => reject(new Error("Image load failed"));
+    img.src = src;
+  });
+
+  transparentImageCache.set(src, promise);
+  return promise;
+}
+
+// 8段階まとめ描きシート（back.jpg / back.png）から1体ずつ自動抽出する
+function getSlicedBackStages(src) {
+  if (backSheetCache.has(src)) {
+    return backSheetCache.get(src);
+  }
+
+  const promise = new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+
+    img.onload = () => {
+      try {
+        const w = img.naturalWidth;
+        const h = img.naturalHeight;
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0);
+
+        removeOuterWhiteFromCanvas(canvas);
+
+        const data = ctx.getImageData(0, 0, w, h).data;
+        const visited = new Uint8Array(w * h);
+        const queue = new Int32Array(w * h);
+        let boxes = [];
+
+        // 透明でないピクセルの塊（キャラクターごとの範囲）を検出
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const startPos = y * w + x;
+            if (visited[startPos] || data[startPos * 4 + 3] < 35) continue;
+
+            let head = 0;
+            let tail = 0;
+            visited[startPos] = 1;
+            queue[tail++] = startPos;
+
+            let minX = x, maxX = x, minY = y, maxY = y;
+            let count = 0;
+
+            while (head < tail) {
+              const pos = queue[head++];
+              const cx = pos % w;
+              const cy = (pos - cx) / w;
+              count++;
+
+              if (cx < minX) minX = cx;
+              if (cx > maxX) maxX = cx;
+              if (cy < minY) minY = cy;
+              if (cy > maxY) maxY = cy;
+
+              const neighbors = [
+                [cx + 1, cy],
+                [cx - 1, cy],
+                [cx, cy + 1],
+                [cx, cy - 1]
+              ];
+              for (const [nx, ny] of neighbors) {
+                if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+                const nPos = ny * w + nx;
+                if (!visited[nPos] && data[nPos * 4 + 3] >= 35) {
+                  visited[nPos] = 1;
+                  queue[tail++] = nPos;
+                }
+              }
+            }
+
+            if (count >= 25) {
+              boxes.push({ minX, maxX, minY, maxY });
+            }
+          }
+        }
+
+        // もし線が少し離れているパーツがあれば近くの塊と統合
+        const gap = Math.max(10, Math.round(w * 0.008));
+        let merged = true;
+        while (merged) {
+          merged = false;
+          for (let i = 0; i < boxes.length; i++) {
+            for (let j = i + 1; j < boxes.length; j++) {
+              const a = boxes[i];
+              const b = boxes[j];
+              const overlapX = a.minX - gap <= b.maxX && a.maxX + gap >= b.minX;
+              const overlapY = a.minY - gap <= b.maxY && a.maxY + gap >= b.minY;
+              if (overlapX && overlapY) {
+                boxes[i] = {
+                  minX: Math.min(a.minX, b.minX),
+                  maxX: Math.max(a.maxX, b.maxX),
+                  minY: Math.min(a.minY, b.minY),
+                  maxY: Math.max(a.maxY, b.maxY)
+                };
+                boxes.splice(j, 1);
+                merged = true;
+                break;
+              }
+            }
+            if (merged) break;
+          }
+        }
+
+        if (boxes.length === 0) {
+          resolve([canvas.toDataURL("image/png")]);
+          return;
+        }
+
+        // 8体検出できた場合は「上段4体（左→右）」「下段4体（左→右）」の順に並べる
+        let orderedBoxes = boxes;
+        if (boxes.length === 8) {
+          const byY = [...boxes].sort((a, b) => (a.minY + a.maxY) / 2 - (b.minY + b.maxY) / 2);
+          const topRow = byY.slice(0, 4).sort((a, b) => (a.minX + a.maxX) / 2 - (b.minX + b.maxX) / 2);
+          const bottomRow = byY.slice(4, 8).sort((a, b) => (a.minX + a.maxX) / 2 - (b.minX + b.maxX) / 2);
+          orderedBoxes = [...topRow, ...bottomRow];
+        } else {
+          orderedBoxes.sort((a, b) => a.minX - b.minX);
+        }
+
+        // 全段階の比率を保ったまま、足元を揃えて正方形キャンバスに配置
+        let maxSpan = 1;
+        for (const b of orderedBoxes) {
+          const bw = b.maxX - b.minX + 1;
+          const bh = b.maxY - b.minY + 1;
+          if (bw > maxSpan) maxSpan = bw;
+          if (bh > maxSpan) maxSpan = bh;
+        }
+
+        const outSize = 320;
+        const pad = 24;
+        const scale = (outSize - pad * 2) / maxSpan;
+
+        const urls = orderedBoxes.map(b => {
+          const bw = b.maxX - b.minX + 1;
+          const bh = b.maxY - b.minY + 1;
+          const dw = bw * scale;
+          const dh = bh * scale;
+          const dx = (outSize - dw) / 2;
+          const dy = outSize - pad - dh; // 足元（地面ライン）を揃える
+
+          const itemCanvas = document.createElement("canvas");
+          itemCanvas.width = outSize;
+          itemCanvas.height = outSize;
+          const itemCtx = itemCanvas.getContext("2d");
+          itemCtx.drawImage(canvas, b.minX, b.minY, bw, bh, dx, dy, dw, dh);
+          return itemCanvas.toDataURL("image/png");
+        });
+
+        resolve(urls);
+      } catch {
+        reject(new Error("Sheet slicing failed"));
+      }
+    };
+
+    img.onerror = () => reject(new Error("Back sheet load failed"));
+    img.src = src;
+  });
+
+  backSheetCache.set(src, promise);
+  return promise;
+}
 
 try {
   const saved = JSON.parse(localStorage.getItem("nemurin-records") || "[]");
@@ -59,7 +357,6 @@ try {
   records = [];
 }
 
-// 2段階睡眠プランの読み込み
 try {
   const savedPlan = JSON.parse(localStorage.getItem("nemurin-target-plan") || "null");
   if (
@@ -290,9 +587,7 @@ function formatHours(hours) {
   return m === 0 ? `${h}時間` : `${h}時間${m}分`;
 }
 
-// 2段階目標（「理想時間」と「現実的な最低ライン」）に基づくXP評価
 function evaluateSleepXp(hours) {
-  // AI診断未実行時のデフォルトも現実的なライン（6.5時間合格・8時間理想）にする
   const idealHours = targetPlan ? targetPlan.idealHours : 8.0;
   const minGoalHours = targetPlan ? targetPlan.minGoalHours : 6.5;
 
@@ -412,23 +707,15 @@ function createFallbackElement(stageIndex) {
   return svg;
 }
 
-function triggerEvolutionEffect() {
-  petCard.classList.remove("evolving-glow");
-  evolveFlash.classList.remove("active");
-  evolveParticles.replaceChildren();
-
-  void petCard.offsetWidth;
-  petCard.classList.add("evolving-glow");
-  evolveFlash.classList.add("active");
-
-  const icons = ["✨", "⭐", "💫", "🌟", "✨", "⭐", "💫", "🌟", "✨", "⭐"];
-  icons.forEach((icon, i) => {
+function spawnParticles(container, icons, count = 10) {
+  container.replaceChildren();
+  for (let i = 0; i < count; i++) {
     const span = document.createElement("span");
     span.className = "sparkle";
-    span.textContent = icon;
+    span.textContent = icons[i % icons.length];
 
-    const angle = (Math.PI * 2 * i) / icons.length + (Math.random() * 0.3 - 0.15);
-    const distance = 75 + Math.random() * 45;
+    const angle = (Math.PI * 2 * i) / count + (Math.random() * 0.35 - 0.17);
+    const distance = 75 + Math.random() * 50;
     const tx = Math.cos(angle) * distance;
     const ty = Math.sin(angle) * distance;
 
@@ -436,8 +723,18 @@ function triggerEvolutionEffect() {
     span.style.setProperty("--ty", `${ty.toFixed(1)}px`);
     span.style.animationDelay = `${(i * 0.03).toFixed(2)}s`;
 
-    evolveParticles.appendChild(span);
-  });
+    container.appendChild(span);
+  }
+}
+
+function triggerEvolutionEffect() {
+  petCard.classList.remove("evolving-glow");
+  evolveFlash.classList.remove("active");
+  void petCard.offsetWidth;
+  petCard.classList.add("evolving-glow");
+  evolveFlash.classList.add("active");
+
+  spawnParticles(evolveParticles, ["✨", "⭐", "💫", "🌟"], 10);
 
   setTimeout(() => {
     pet.classList.remove("pet-evolve");
@@ -448,13 +745,7 @@ function triggerEvolutionEffect() {
 }
 
 function render(showEvolution = false) {
-  stopSpringAnimation();
-  currentX = 0;
-  currentY = 0;
-  isPointerDown = false;
-  isDragging = false;
-  currentImage = null;
-
+  resetPhysicsState();
   updateEnvironmentAndSpeech();
 
   const totalXP = calculateTotalXP(records);
@@ -479,15 +770,18 @@ function render(showEvolution = false) {
   const petMood = document.getElementById("petMood");
 
   const img = document.createElement("img");
-  img.src = stage.image;
   img.alt = stage.name;
   img.draggable = false;
   img.className = "pet-image";
 
-  img.addEventListener("error", () => {
-    const fallback = createFallbackElement(stageIndex);
-    pet.replaceChildren(fallback);
-  });
+  getAutoTransparentDataUrl(stage.image)
+    .then(cleanUrl => {
+      img.src = cleanUrl;
+    })
+    .catch(() => {
+      const fallback = createFallbackElement(stageIndex);
+      pet.replaceChildren(fallback);
+    });
 
   pet.replaceChildren(img);
   petName.textContent = stage.name;
@@ -555,6 +849,132 @@ function render(showEvolution = false) {
 
   updateSleepPreview();
 }
+
+// ==========================================
+// 🔍 ねこりんアッププレビュー＆後ろ姿切り替え
+// ==========================================
+async function resolveBackImageForStage(stage, stageIndex) {
+  // 1. 段階別ファイル (111_back.png など) があれば優先
+  try {
+    return await getAutoTransparentDataUrl(stage.backImage);
+  } catch {
+    // 次へ
+  }
+
+  // 2. まとめ描きシートまたは共通画像 (back.jpg / back.png) を自動切り抜き
+  for (const candidate of ["back.jpg", "back.png"]) {
+    try {
+      const slicedList = await getSlicedBackStages(candidate);
+      if (slicedList && slicedList.length > 0) {
+        return slicedList[Math.min(stageIndex, slicedList.length - 1)];
+      }
+    } catch {
+      // 次へ
+    }
+  }
+
+  return null;
+}
+
+async function loadPreviewCharacterImage(playTurnAnim = false) {
+  const totalXP = calculateTotalXP(records);
+  const level = getLevel(totalXP);
+  const stageIndex = Math.min(level - 1, stages.length - 1);
+  const stage = stages[stageIndex];
+
+  previewStageTag.textContent = `Lv.${level} ・ ${isBackView ? "後ろ姿" : "正面"}`;
+  toggleTurnBtn.textContent = isBackView ? "🔄 正面を向かせる" : "🔄 くるっと後ろを向かせる";
+
+  const img = document.createElement("img");
+  img.alt = stage.name;
+  img.draggable = false;
+  img.className = "pet-image";
+  if (playTurnAnim) {
+    img.classList.add("motion-flip");
+  }
+
+  previewPet.replaceChildren(img);
+
+  if (!isBackView) {
+    try {
+      img.src = await getAutoTransparentDataUrl(stage.image);
+    } catch {
+      previewPet.replaceChildren(createFallbackElement(stageIndex));
+    }
+    return;
+  }
+
+  const backUrl = await resolveBackImageForStage(stage, stageIndex);
+  if (backUrl) {
+    img.src = backUrl;
+    return;
+  }
+
+  try {
+    img.src = await getAutoTransparentDataUrl(stage.image);
+    previewSpeech.textContent = "GitHub に「back.jpg」をアップすると後ろ姿になるよ！🐾";
+  } catch {
+    previewPet.replaceChildren(createFallbackElement(stageIndex));
+  }
+}
+
+openPreviewBtn.addEventListener("click", () => {
+  isBackView = false;
+  previewSpeech.textContent = "こんなに近くで見られるとちょっと照れるな〜♪";
+  previewModal.hidden = false;
+  loadPreviewCharacterImage(false);
+});
+
+function closePreviewModal() {
+  previewModal.hidden = true;
+  previewParticles.replaceChildren();
+}
+
+closePreviewBtn.addEventListener("click", closePreviewModal);
+previewBackdrop.addEventListener("click", closePreviewModal);
+
+toggleTurnBtn.addEventListener("click", () => {
+  isBackView = !isBackView;
+  loadPreviewCharacterImage(true);
+  previewSpeech.textContent = isBackView
+    ? "しっぽや背中のしましま、どうかな…？🐾"
+    : "じゃーん！こっちが正面だよ〜！✨";
+});
+
+// 4つのこだわりモーションボタン
+document.querySelectorAll(".motion-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const img = previewPet.querySelector(".pet-image");
+    if (!img) return;
+
+    resetPhysicsState();
+    const motion = btn.dataset.motion;
+    img.style.transform = "";
+    img.classList.remove("tap-bounce", "motion-flip", "motion-hop", "motion-pet", "motion-spin", "motion-doze");
+    void img.offsetWidth;
+
+    if (motion === "hop") {
+      img.classList.add("motion-hop");
+      previewSpeech.textContent = isBackView
+        ? "後ろ向きでもぴょんぴょん跳べるよ〜！🐾"
+        : "わーい！ぴょんぴょん楽しいねっ！✨";
+    } else if (motion === "pet") {
+      img.classList.add("motion-pet");
+      spawnParticles(previewParticles, ["💕", "💖", "✨", "🌸"], 8);
+      previewSpeech.textContent = isBackView
+        ? "背中なでなでされるの気持ちいい〜…💕"
+        : "ごろごろ〜♪ もっと撫でていいよ〜💕";
+    } else if (motion === "spin") {
+      img.classList.add("motion-spin");
+      spawnParticles(previewParticles, ["💫", "⭐", "✨"], 8);
+      previewSpeech.textContent = "くるりんっ！目が回っちゃいそう〜💫";
+    } else if (motion === "doze") {
+      img.classList.add("motion-doze");
+      spawnParticles(previewParticles, ["💤", "🌙"], 5);
+      previewSpeech.textContent = "うとうと…そろそろ眠くなってきちゃった…💤";
+    }
+  });
+});
 
 // ==========================================
 // 睡眠記録共通処理（フォーム送信＆おはようボタン兼用）
@@ -761,19 +1181,17 @@ function finishAiDiagnosis() {
   const fatigue = aiAnswers[2].fatigue;
   const debt = aiAnswers[3].debt;
 
-  // 1. 本来の理想時間（無理のない範囲で 7〜8.5時間）
   const idealHours = Math.min(8.5, profile.baseIdeal + (fatigue + debt >= 1.5 ? 0.5 : 0));
 
-  // 2. 現実的な最低ライン（今の睡眠時間に合わせたリアルな目標：6時間〜7.5時間）
   let minGoalHours = 6.5;
   if (currentAvg <= 5.5) {
-    minGoalHours = 6.0; // 今5時間台なら「まずは6時間」から！
+    minGoalHours = 6.0;
   } else if (currentAvg <= 6.5) {
-    minGoalHours = 6.5; // 今6時間台なら「6時間30分」を死守！
+    minGoalHours = 6.5;
   } else if (currentAvg <= 7.5) {
-    minGoalHours = 7.0; // 今7時間台なら「7時間」をキープ！
+    minGoalHours = 7.0;
   } else {
-    minGoalHours = 7.5; // すでに8時間以上寝られている人向け
+    minGoalHours = 7.5;
   }
 
   targetPlan = {
@@ -836,7 +1254,7 @@ startAiButton.addEventListener("click", () => {
 });
 
 // ==========================================
-// 🐱 ねこりん「びよーん！」＆タップ「ぴょん！」アクション
+// 🐱 ねこりん「びよーん！」＆タップアクション（メイン＆プレビュー共通）
 // ==========================================
 let isPointerDown = false;
 let isDragging = false;
@@ -848,6 +1266,7 @@ let velX = 0;
 let velY = 0;
 let springFrameId = null;
 let currentImage = null;
+let activeContainer = null;
 
 const tapReactions = [
   "ぴょんっ！なでてくれてありがとう〜！💕",
@@ -856,11 +1275,28 @@ const tapReactions = [
   "やっほー！ねこりんは元気いっぱいだよ！🐾"
 ];
 
+const backTapReactions = [
+  "わっ！後ろからつつかないで〜！😳",
+  "しっぽはデリケートなんだよ〜！🐾",
+  "ふりむきねこりん！背中もかわいいでしょ？✨",
+  "くすぐったいよ〜！後ろからハグ？💕"
+];
+
 function stopSpringAnimation() {
   if (springFrameId !== null) {
     cancelAnimationFrame(springFrameId);
     springFrameId = null;
   }
+}
+
+function resetPhysicsState() {
+  stopSpringAnimation();
+  currentX = 0;
+  currentY = 0;
+  isPointerDown = false;
+  isDragging = false;
+  currentImage = null;
+  activeContainer = null;
 }
 
 function applyStretchTransform(image, x, y) {
@@ -878,14 +1314,20 @@ function applyStretchTransform(image, x, y) {
     `translate(${x}px, ${y}px) rotate(${angle}rad) scale(${stretch}, ${squash}) rotate(${-angle}rad)`;
 }
 
-function playTapAnimation(image) {
+function playTapAnimation(image, isPreviewTarget) {
   stopSpringAnimation();
   currentX = 0;
   currentY = 0;
   image.style.transform = "";
-  image.classList.remove("tap-bounce", "springing", "dragging");
+  image.classList.remove("tap-bounce", "motion-flip", "motion-hop", "motion-pet", "motion-spin", "motion-doze", "springing", "dragging");
   void image.offsetWidth;
   image.classList.add("tap-bounce");
+
+  if (isPreviewTarget) {
+    const list = isBackView ? backTapReactions : tapReactions;
+    previewSpeech.textContent = list[Math.floor(Math.random() * list.length)];
+    return;
+  }
 
   if (sleepStartTime) {
     showTemporarySpeech("むにゃ…おやすみ中だよ〜 💤", 2000);
@@ -947,68 +1389,75 @@ function startSpringReturn(image) {
   springFrameId = requestAnimationFrame(step);
 }
 
-pet.addEventListener("pointerdown", (event) => {
-  const image = pet.querySelector(".pet-image");
-  if (!image) return;
+function attachInteractivePhysics(container, isPreviewTarget) {
+  container.addEventListener("pointerdown", (event) => {
+    const image = container.querySelector(".pet-image");
+    if (!image) return;
 
-  stopSpringAnimation();
-  currentImage = image;
-  isPointerDown = true;
-  isDragging = false;
-  startX = event.clientX - currentX;
-  startY = event.clientY - currentY;
-
-  if (pet.setPointerCapture) {
-    pet.setPointerCapture(event.pointerId);
-  }
-});
-
-pet.addEventListener("pointermove", (event) => {
-  if (!isPointerDown || !currentImage) return;
-
-  const rawDx = event.clientX - startX;
-  const rawDy = event.clientY - startY;
-
-  if (!isDragging && Math.hypot(rawDx, rawDy) > 6) {
-    isDragging = true;
-    currentImage.classList.remove("tap-bounce", "springing");
-    currentImage.classList.add("dragging");
-  }
-
-  if (!isDragging) return;
-
-  const maxPull = 80;
-  const dist = Math.hypot(rawDx, rawDy);
-  const resistedDist = maxPull * Math.tanh(dist / 110);
-  const ratio = dist > 0 ? resistedDist / dist : 0;
-
-  currentX = rawDx * ratio;
-  currentY = rawDy * ratio;
-
-  applyStretchTransform(currentImage, currentX, currentY);
-});
-
-function finishTouch(event) {
-  if (!isPointerDown) return;
-  isPointerDown = false;
-
-  if (event && pet.hasPointerCapture && pet.hasPointerCapture(event.pointerId)) {
-    pet.releasePointerCapture(event.pointerId);
-  }
-
-  if (!currentImage) return;
-  const image = currentImage;
-  currentImage = null;
-
-  if (isDragging) {
+    stopSpringAnimation();
+    activeContainer = container;
+    currentImage = image;
+    isPointerDown = true;
     isDragging = false;
-    startSpringReturn(image);
-  } else {
-    playTapAnimation(image);
-  }
+    startX = event.clientX - currentX;
+    startY = event.clientY - currentY;
+
+    if (container.setPointerCapture) {
+      container.setPointerCapture(event.pointerId);
+    }
+  });
+
+  container.addEventListener("pointermove", (event) => {
+    if (!isPointerDown || !currentImage || activeContainer !== container) return;
+
+    const rawDx = event.clientX - startX;
+    const rawDy = event.clientY - startY;
+
+    if (!isDragging && Math.hypot(rawDx, rawDy) > 6) {
+      isDragging = true;
+      currentImage.classList.remove("tap-bounce", "motion-flip", "motion-hop", "motion-pet", "motion-spin", "motion-doze", "springing");
+      currentImage.classList.add("dragging");
+    }
+
+    if (!isDragging) return;
+
+    const maxPull = isPreviewTarget ? 105 : 80;
+    const dist = Math.hypot(rawDx, rawDy);
+    const resistedDist = maxPull * Math.tanh(dist / 120);
+    const ratio = dist > 0 ? resistedDist / dist : 0;
+
+    currentX = rawDx * ratio;
+    currentY = rawDy * ratio;
+
+    applyStretchTransform(currentImage, currentX, currentY);
+  });
+
+  const finish = (event) => {
+    if (!isPointerDown || activeContainer !== container) return;
+    isPointerDown = false;
+
+    if (event && container.hasPointerCapture && container.hasPointerCapture(event.pointerId)) {
+      container.releasePointerCapture(event.pointerId);
+    }
+
+    if (!currentImage) return;
+    const image = currentImage;
+    currentImage = null;
+    activeContainer = null;
+
+    if (isDragging) {
+      isDragging = false;
+      startSpringReturn(image);
+    } else {
+      playTapAnimation(image, isPreviewTarget);
+    }
+  };
+
+  container.addEventListener("pointerup", finish);
+  container.addEventListener("pointercancel", finish);
 }
 
-pet.addEventListener("pointerup", finishTouch);
-pet.addEventListener("pointercancel", finishTouch);
+attachInteractivePhysics(pet, false);
+attachInteractivePhysics(previewPet, true);
 
 render();
