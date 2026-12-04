@@ -17,7 +17,6 @@
   <script type="module" src="script.js"></script>
 </head>
 <body>
-
   <main class="app">
     <header>
       <p class="eyebrow">SLEEP PARTNER</p>
@@ -25,10 +24,14 @@
       <p>ねこりんを引っ張ったり、睡眠を記録して育てよう</p>
     </header>
 
-    <!-- ねこりん表示エリア -->
+    <!-- パートナー表示エリア -->
     <section id="petCard" class="pet-card">
-      <p>あなたのパートナー（タップや引っ張りをしてみよう！）</p>
-      <div id="pet" class="pet"></div>
+      <p>あなたのパートナー（タップや引っ張りを試そう！）</p>
+      <div class="pet-stage">
+        <div id="evolveFlash" class="evolve-flash"></div>
+        <div id="evolveParticles" class="evolve-particles"></div>
+        <div id="pet" class="pet"></div>
+      </div>
       <h2 id="petName">ねこりん</h2>
       <p id="petMood">あなたの記録を待っているよ</p>
       <div class="level-row">
@@ -38,13 +41,12 @@
       <div class="progress"><div id="xpBar"></div></div>
     </section>
 
-    <!-- 睡眠記録セクション（すぐ上に配置して登録→進化がすぐ見れる！） -->
-    <section class="card sleep-card">
-      <div class="sleep-card-header">
+    <!-- 睡眠記録セクション（ねこりんのすぐ下に配置） -->
+    <section class="card">
+      <div class="section-header-row">
         <h2>睡眠を記録しよう</h2>
         <span id="targetSleepBadge" class="target-badge">目標：未設定</span>
       </div>
-
       <form id="sleepForm">
         <div class="time-field">
           <div class="label-row">
@@ -100,7 +102,7 @@
       </button>
     </section>
 
-    <!-- 記録履歴セクション -->
+    <!-- 履歴セクション -->
     <section class="card">
       <h2>きろくの森</h2>
       <div class="summary">
