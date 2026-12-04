@@ -11,7 +11,7 @@
   --card-bg: #ffffff;
   --card-shadow: 0 5px 20px rgba(68, 54, 107, 0.05);
   --pet-card-bg: linear-gradient(145deg, #dcd6fa, #f9e8f1);
-  --speech-bg: rgba(255, 255, 255, 0.88);
+  --speech-bg: rgba(255, 255, 255, 0.9);
   --speech-text: #463f6e;
   --sub-box-bg: #f7f5fd;
   --input-bg: #faf9fe;
@@ -69,7 +69,7 @@ body.theme-night {
   --card-bg: #26223e;
   --card-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
   --pet-card-bg: linear-gradient(145deg, #2d2754, #3d2c59);
-  --speech-bg: rgba(25, 22, 46, 0.85);
+  --speech-bg: rgba(25, 22, 46, 0.88);
   --speech-text: #ece8ff;
   --sub-box-bg: #302b4d;
   --input-bg: #1f1c36;
@@ -163,7 +163,7 @@ footer {
   position: relative;
   text-align: center;
   background: var(--pet-card-bg);
-  padding: 18px 20px 20px;
+  padding: 16px 18px 20px;
   border-radius: 24px;
   margin-bottom: 14px;
   user-select: none;
@@ -171,10 +171,31 @@ footer {
   transition: background 0.6s ease, box-shadow 0.4s ease;
 }
 
+.pet-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.zoom-btn {
+  width: auto;
+  margin: 0;
+  padding: 7px 11px;
+  border-radius: 999px;
+  background: var(--speech-bg);
+  color: var(--speech-text);
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 body.theme-sleeping .pet-card::before {
   content: "✦   ·    ✧      ·   ✦";
   position: absolute;
-  top: 10px;
+  top: 4px;
   left: 0;
   right: 0;
   font-size: 12px;
@@ -203,13 +224,14 @@ body.theme-sleeping .pet-card::before {
 .pet-speech {
   position: relative;
   display: inline-block;
-  max-width: 95%;
+  flex: 1;
+  text-align: left;
   background: var(--speech-bg);
   color: var(--speech-text);
   font-size: 13px;
   font-weight: 700;
   line-height: 1.45;
-  padding: 9px 15px;
+  padding: 9px 14px;
   border-radius: 16px;
   margin-bottom: 4px;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.06);
@@ -220,7 +242,7 @@ body.theme-sleeping .pet-card::before {
   content: "";
   position: absolute;
   bottom: -6px;
-  left: 50%;
+  left: 48%;
   transform: translateX(-50%);
   border-width: 6px 6px 0;
   border-style: solid;
@@ -426,6 +448,167 @@ body.theme-sleeping .pet-card::before {
     transform: translate(calc(-50% + var(--tx)), calc(-50% + var(--ty))) scale(1.2) rotate(180deg);
     opacity: 0;
   }
+}
+
+/* ==========================================
+   🔍 アッププレビュー（ふれあい）モーダル
+   ========================================== */
+.preview-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 16px;
+}
+
+.preview-modal[hidden] {
+  display: none;
+}
+
+.preview-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(18, 15, 36, 0.65);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.preview-panel {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 440px;
+  background: var(--pet-card-bg);
+  color: var(--text-main);
+  border-radius: 28px;
+  padding: 20px 18px 22px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+  text-align: center;
+  animation: modal-pop-in 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes modal-pop-in {
+  0% { transform: scale(0.9) translateY(14px); opacity: 0; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+
+.preview-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  text-align: left;
+  margin-bottom: 10px;
+}
+
+.preview-stage-tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--speech-bg);
+  color: var(--speech-text);
+  margin-bottom: 3px;
+}
+
+.preview-header h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.close-preview-btn {
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--speech-bg);
+  color: var(--speech-text);
+  font-size: 16px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.preview-speech {
+  display: block;
+  text-align: center;
+  margin: 0 auto 6px;
+}
+
+.preview-stage {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 260px;
+  margin: 4px 0;
+  perspective: 900px;
+}
+
+.stage-shadow {
+  position: absolute;
+  bottom: 14px;
+  width: 150px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(55, 52, 81, 0.14);
+  filter: blur(4px);
+}
+
+.preview-pet {
+  position: relative;
+  z-index: 2;
+  width: 245px;
+  height: 245px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  touch-action: none;
+  cursor: grab;
+}
+
+.preview-pet:active {
+  cursor: grabbing;
+}
+
+.preview-pet .pet-image {
+  width: 240px;
+  height: 240px;
+}
+
+.preview-hint {
+  margin: 0 0 12px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.turn-btn {
+  margin-top: 0;
+  margin-bottom: 10px;
+  padding: 12px;
+  background: var(--speech-bg);
+  color: var(--speech-text);
+  border: 1px solid var(--chip-border);
+  font-size: 14px;
+  border-radius: 14px;
+}
+
+.motion-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.motion-btn {
+  margin-top: 0;
+  padding: 11px 8px;
+  font-size: 13px;
+  border-radius: 13px;
+  background: var(--accent);
+  color: #ffffff;
 }
 
 /* カード共通 */
@@ -804,7 +987,9 @@ footer {
   padding: 14px 0 20px;
 }
 
-/* キャラクター画像とアニメーション（全ステージ共通） */
+/* ==========================================
+   🐱 キャラクター画像とこだわりモーション
+   ========================================== */
 .pet-image {
   width: 150px;
   height: 150px;
@@ -870,6 +1055,64 @@ body.theme-sleeping .pet-image {
   48% { transform: translateY(-38px) scale(0.9, 1.12); }
   76% { transform: translateY(2px) scale(1.08, 0.92); }
   100% { transform: translateY(0) scale(1, 1); }
+}
+
+/* プレビュー専用こだわりモーション4種＋反転 */
+.pet-image.motion-flip {
+  animation: nekorin-flip-turn 0.55s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+@keyframes nekorin-flip-turn {
+  0% { transform: scaleX(1) translateY(0); }
+  45% { transform: scaleX(0.08) translateY(-18px); }
+  75% { transform: scaleX(1.08) translateY(2px); }
+  100% { transform: scaleX(1) translateY(0); }
+}
+
+.pet-image.motion-hop {
+  animation: nekorin-double-hop 0.85s ease-in-out !important;
+}
+
+@keyframes nekorin-double-hop {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  15% { transform: translateY(4px) scale(1.14, 0.84); }
+  35% { transform: translateY(-34px) scale(0.92, 1.1) rotate(-4deg); }
+  52% { transform: translateY(0) scale(1.1, 0.88); }
+  72% { transform: translateY(-26px) scale(0.94, 1.08) rotate(4deg); }
+  88% { transform: translateY(2px) scale(1.05, 0.95); }
+}
+
+.pet-image.motion-pet {
+  animation: nekorin-happy-pet 0.9s ease-in-out !important;
+}
+
+@keyframes nekorin-happy-pet {
+  0%, 100% { transform: scale(1, 1) rotate(0deg); }
+  20% { transform: scale(1.12, 0.88) rotate(-5deg); }
+  45% { transform: scale(1.08, 0.92) rotate(5deg); }
+  70% { transform: scale(1.12, 0.88) rotate(-4deg); }
+  88% { transform: scale(1.04, 0.96) rotate(2deg); }
+}
+
+.pet-image.motion-spin {
+  animation: nekorin-360-spin 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+}
+
+@keyframes nekorin-360-spin {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) translateY(-24px) scale(1.1); }
+  100% { transform: rotate(360deg) translateY(0) scale(1); }
+}
+
+.pet-image.motion-doze {
+  animation: nekorin-sleepy-doze 1.8s ease-in-out !important;
+}
+
+@keyframes nekorin-sleepy-doze {
+  0%, 100% { transform: rotate(0deg) scale(1, 1); }
+  25% { transform: rotate(-9deg) translateY(4px) scale(1.05, 0.94); }
+  55% { transform: rotate(11deg) translateY(6px) scale(1.07, 0.92); }
+  75% { transform: rotate(-3deg) translateY(-6px) scale(0.96, 1.05); }
 }
 
 .pet-image.dragging,
