@@ -29,8 +29,13 @@
 
     <!-- パートナー表示エリア -->
     <section id="petCard" class="pet-card">
-      <!-- ねこりんのセリフ吹き出し -->
-      <div id="petSpeech" class="pet-speech">あなたの記録を待っているよ</div>
+      <div class="pet-card-top">
+        <!-- ねこりんのセリフ吹き出し -->
+        <div id="petSpeech" class="pet-speech">あなたの記録を待っているよ</div>
+        <button id="openPreviewBtn" type="button" class="zoom-btn" aria-label="アップで見る">
+          🔍 アップ
+        </button>
+      </div>
 
       <div class="pet-stage">
         <div id="evolveFlash" class="evolve-flash"></div>
@@ -75,7 +80,7 @@
     <section class="card">
       <div class="section-header-row">
         <h2>睡眠を記録しよう</h2>
-        <span id="targetSleepBadge" class="target-badge">目標：未設定</span>
+        <span id="targetSleepBadge" class="target-badge">最低 6時間30分 / 理想 8時間</span>
       </div>
       <form id="sleepForm">
         <div class="time-field">
@@ -105,7 +110,7 @@
         <!-- リアルタイム睡眠時間＆XPプレビュー -->
         <div id="sleepPreview" class="sleep-preview">
           <span>今回の睡眠時間：<strong id="previewDuration">8時間30分</strong></span>
-          <span id="previewXp" class="preview-xp">+30 XP 予定</span>
+          <span id="previewXp" class="preview-xp">+35 XP 予定</span>
         </div>
 
         <button type="submit" class="primary-btn">睡眠を記録する</button>
@@ -151,5 +156,55 @@
       <small>参考：厚生労働省「健康づくりのための睡眠ガイド2023」</small>
     </footer>
   </main>
+
+  <!-- 🔍 ねこりんアッププレビュー（ふれあい）モーダル -->
+  <div id="previewModal" class="preview-modal" hidden>
+    <div class="preview-backdrop" id="previewBackdrop"></div>
+    <div class="preview-panel">
+      <div class="preview-header">
+        <div>
+          <span id="previewStageTag" class="preview-stage-tag">Lv.1 ・ 正面</span>
+          <h2 id="previewTitle">ねこりん観察ルーム</h2>
+        </div>
+        <button id="closePreviewBtn" type="button" class="close-preview-btn" aria-label="閉じる">
+          ✕
+        </button>
+      </div>
+
+      <div id="previewSpeech" class="pet-speech preview-speech">
+        こんなに近くで見られるとちょっと照れるな〜♪
+      </div>
+
+      <!-- アップ表示ステージ -->
+      <div class="preview-stage">
+        <div class="stage-shadow"></div>
+        <div id="previewParticles" class="evolve-particles"></div>
+        <div id="previewPet" class="preview-pet"></div>
+      </div>
+
+      <p class="preview-hint">👆 タップで反応 ／ 引っ張って「びよーん！」</p>
+
+      <!-- 正面・後ろ姿切り替えボタン -->
+      <button id="toggleTurnBtn" type="button" class="turn-btn">
+        🔄 くるっと後ろを向かせる
+      </button>
+
+      <!-- 4つのこだわりモーションパレット -->
+      <div class="motion-grid">
+        <button type="button" class="motion-btn" data-motion="hop">
+          🐾 ぴょんぴょん
+        </button>
+        <button type="button" class="motion-btn" data-motion="pet">
+          💕 なでなで
+        </button>
+        <button type="button" class="motion-btn" data-motion="spin">
+          💫 くるりん回転
+        </button>
+        <button type="button" class="motion-btn" data-motion="doze">
+          💤 うとうと
+        </button>
+      </div>
+    </div>
+  </div>
 </body>
 </html>
