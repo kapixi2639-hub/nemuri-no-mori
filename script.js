@@ -3,10 +3,20 @@ const message = document.getElementById("message");
 const historyBox = document.getElementById("history");
 const pet = document.getElementById("pet");
 const petCard = document.getElementById("petCard");
+const petSpeech = document.getElementById("petSpeech");
+const sleepZzz = document.getElementById("sleepZzz");
 const evolveFlash = document.getElementById("evolveFlash");
 const evolveParticles = document.getElementById("evolveParticles");
 const bedtimeInput = document.getElementById("bedtime");
 const wakeTimeInput = document.getElementById("wakeTime");
+const timePeriodBadge = document.getElementById("timePeriodBadge");
+
+// 「これから寝る！」関連要素
+const sleepNowBtn = document.getElementById("sleepNowBtn");
+const sleepingControls = document.getElementById("sleepingControls");
+const sleepingStatusText = document.getElementById("sleepingStatusText");
+const wakeUpRecordBtn = document.getElementById("wakeUpRecordBtn");
+const cancelSleepBtn = document.getElementById("cancelSleepBtn");
 
 // PWA（Service Worker）の登録
 if ("serviceWorker" in navigator) {
@@ -31,6 +41,8 @@ const stages = [
 
 let records = [];
 let targetSleepHours = null;
+let sleepStartTime = null; // 「これから寝る！」を押した時刻（"HH:MM"）
+let speechResetTimer = null;
 
 try {
   const saved = JSON.parse(localStorage.getItem("nemurin-records") || "[]");
@@ -56,6 +68,191 @@ try {
   targetSleepHours = null;
 }
 
+try {
+  const savedSleepStart = localStorage.getItem("nemurin-sleep-start");
+  if (savedSleepStart && /^\d{2}:\d{2}$/.test(savedSleepStart)) {
+    sleepStartTime = savedSleepStart;
+    bedtimeInput.value = savedSleepStart;
+  }
+} catch {
+  sleepStartTime = null;
+}
+
+function getCurrentTimeStr() {
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, "0");
+  const mm = String(now.getMinutes()).padStart(2, "0");
+  return `${hh}:${mm}`;
+}
+
+// ==========================================
+// 🌤️ 時間帯テーマ＆ねこりんのセリフ更新
+// ==========================================
+function getTimeThemeInfo() {
+  if (sleepStartTime) {
+    return {
+      themeClass: "theme-sleeping",
+      metaColor: "#100e1c",
+      badge: "💤 おやすみ中",
+      speech: `すやすや…（${sleepStartTime} からおやすみ中だよ 💤）`
+    };
+  }
+
+  const now = new Date();
+  const hour = now.getHours();
+  const minute = now.getMinutes();
+
+  if (hour >= 5 && hour < 11) {
+    return {
+      themeClass: "theme-morning",
+      metaColor: "#eaf6ff",
+      badge: "☀️ 朝の森",
+      speech: "おはよう！☀️ 今日もいい朝だね。起きた時間を記録しよう！"
+    };
+  }
+  if (hour >= 11 && hour < 17) {
+    return {
+      themeClass: "theme-day",
+      metaColor: "#f1effb",
+      badge: "🍀 お昼の森",
+      speech: "こんにちは！🍀 今日も元気いっぱい？眠くなったら少し休憩しようね！"
+    };
+  }
+  if (hour >= 17 && hour < 21) {
+    return {
+      themeClass: "theme-evening",
+      metaColor: "#fdf1eb",
+      badge: "🌆 夕暮れの森",
+      speech: "今日もおつかれさま！🌆 夜は早めにリラックスして過ごそうね。"
+    };
+  }
+  if (hour >= 21 && (hour < 23 || (hour === 23 && minute < 30))) {
+    return {
+      themeClass: "theme-night",
+      metaColor: "#1b182e",
+      badge: "🌙 夜の森",
+      speech: "そろそろ寝る準備の時間だよ〜🌙 寝るときは『これから寝る！』を押してね！"
+    };
+  }
+  return {
+    themeClass: "theme-night",
+    metaColor: "#1b182e",
+    badge: "🦉 夜ふかし注意",
+    speech: "ふぁ〜…もう夜ふかしだよ〜！💤 ねこりんと一緒に早くおやすみしよう？"
+  };
+}
+
+function updateEnvironmentAndSpeech(customSpeech = null) {
+  const info = getTimeThemeInfo();
+
+  document.body.classList.remove("theme-morning", "theme-day", "theme-evening", "theme-night", "theme-sleeping");
+  document.body.classList.add(info.themeClass);
+
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) {
+    metaTheme.setAttribute("content", info.metaColor);
+  }
+
+  timePeriodBadge.textContent = info.badge;
+  petSpeech.textContent = customSpeech || info.speech;
+
+  // おやすみ中UIの切り替え
+  if (sleepStartTime) {
+    sleepNowBtn.hidden = true;
+    sleepingControls.hidden = false;
+    sleepZzz.hidden = false;
+    sleepingStatusText.textContent = `🌙 ${sleepStartTime} からおやすみ中…`;
+  } else {
+    sleepNowBtn.hidden = false;
+    sleepingControls.hidden = true;
+    sleepZzz.hidden = true;
+  }
+}
+
+function showTemporarySpeech(text, duration = 2600) {
+  if (speechResetTimer) {
+    clearTimeout(speechResetTimer);
+  }
+  petSpeech.textContent = text;
+  speechResetTimer = setTimeout(() => {
+    speechResetTimer = null;
+    updateEnvironmentAndSpeech();
+  }, duration);
+}
+
+// 1分ごとに時間帯テーマを自動チェック
+setInterval(() => {
+  if (!speechResetTimer) {
+    updateEnvironmentAndSpeech();
+  }
+}, 60000);
+
+// ==========================================
+// 🌙 「これから寝る！」＆「おはよう！」処理
+// ==========================================
+sleepNowBtn.addEventListener("click", () => {
+  const nowStr = getCurrentTimeStr();
+  sleepStartTime = nowStr;
+  bedtimeInput.value = nowStr;
+
+  try {
+    localStorage.setItem("nemurin-sleep-start", nowStr);
+  } catch {
+    // 無視
+  }
+
+  updateSleepPreview();
+  updateEnvironmentAndSpeech();
+  message.classList.remove("warning");
+  message.textContent = `おやすみなさい！${nowStr} を寝た時刻としてメモしたよ。朝起きたら上の「おはよう！」を押してね。`;
+});
+
+cancelSleepBtn.addEventListener("click", () => {
+  sleepStartTime = null;
+  try {
+    localStorage.removeItem("nemurin-sleep-start");
+  } catch {
+    // 無視
+  }
+  updateEnvironmentAndSpeech();
+  message.classList.remove("warning");
+  message.textContent = "おやすみモードを解除したよ。";
+});
+
+wakeUpRecordBtn.addEventListener("click", () => {
+  if (!sleepStartTime) return;
+
+  const nowStr = getCurrentTimeStr();
+  bedtimeInput.value = sleepStartTime;
+  wakeTimeInput.value = nowStr;
+
+  const hours = getSleepHours(sleepStartTime, nowStr);
+
+  // おやすみ状態を解除
+  sleepStartTime = null;
+  try {
+    localStorage.removeItem("nemurin-sleep-start");
+  } catch {
+    // 無視
+  }
+
+  updateSleepPreview();
+  updateEnvironmentAndSpeech();
+
+  // すぐに押して0分などの場合は手動確認を促す
+  if (hours < 0.05) {
+    message.classList.add("warning");
+    message.textContent = `おはよう！（${bedtimeInput.value} → ${nowStr}）時間が短すぎるため、下のフォームで時刻を調整して記録してね。`;
+    return;
+  }
+
+  // そのまま記録を実行！
+  recordSleepEntry(bedtimeInput.value, wakeTimeInput.value);
+});
+
+// ==========================================
+// 睡眠計算・保存・表示処理
+// ==========================================
 function saveRecords() {
   try {
     localStorage.setItem("nemurin-records", JSON.stringify(records));
@@ -93,7 +290,6 @@ function formatHours(hours) {
   return m === 0 ? `${h}時間` : `${h}時間${m}分`;
 }
 
-// 睡眠時間に応じたXP増減を計算
 function evaluateSleepXp(hours) {
   if (targetSleepHours === null) {
     return { xpDelta: 20, status: "normal" };
@@ -108,7 +304,6 @@ function evaluateSleepXp(hours) {
   }
 }
 
-// リアルタイム睡眠時間＆XPプレビューの更新
 function updateSleepPreview() {
   const previewDuration = document.getElementById("previewDuration");
   const previewXp = document.getElementById("previewXp");
@@ -130,7 +325,6 @@ function updateSleepPreview() {
 bedtimeInput.addEventListener("input", updateSleepPreview);
 wakeTimeInput.addEventListener("input", updateSleepPreview);
 
-// クイック時刻チップボタンの処理
 document.querySelectorAll(".quick-chips").forEach(group => {
   const targetId = group.dataset.target;
   const inputEl = document.getElementById(targetId);
@@ -143,12 +337,8 @@ document.querySelectorAll(".quick-chips").forEach(group => {
   });
 });
 
-// 「今起きた！」ボタン
 document.getElementById("wakeNowBtn").addEventListener("click", () => {
-  const now = new Date();
-  const hh = String(now.getHours()).padStart(2, "0");
-  const mm = String(now.getMinutes()).padStart(2, "0");
-  wakeTimeInput.value = `${hh}:${mm}`;
+  wakeTimeInput.value = getCurrentTimeStr();
   updateSleepPreview();
 });
 
@@ -165,7 +355,6 @@ function getLevel(totalXP) {
   return Math.min(8, Math.floor(totalXP / 100) + 1);
 }
 
-// 画像読み込み失敗時のフォールバックSVG
 function createFallbackElement(stageIndex) {
   const svgNS = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(svgNS, "svg");
@@ -218,7 +407,6 @@ function createFallbackElement(stageIndex) {
   return svg;
 }
 
-// 進化時のキラキラエフェクト発生
 function triggerEvolutionEffect() {
   petCard.classList.remove("evolving-glow");
   evolveFlash.classList.remove("active");
@@ -262,6 +450,8 @@ function render(showEvolution = false) {
   isDragging = false;
   currentImage = null;
 
+  updateEnvironmentAndSpeech();
+
   const totalXP = calculateTotalXP(records);
   const level = getLevel(totalXP);
   const currentXP = level === 8 ? 100 : totalXP % 100;
@@ -283,7 +473,6 @@ function render(showEvolution = false) {
   const petName = document.getElementById("petName");
   const petMood = document.getElementById("petMood");
 
-  // 通常のimg要素を使うことで、222〜777でも変形座標がズレないようにする
   const img = document.createElement("img");
   img.src = stage.image;
   img.alt = stage.name;
@@ -300,6 +489,7 @@ function render(showEvolution = false) {
 
   if (showEvolution) {
     petMood.textContent = `✨ 進化したよ！第${stageIndex + 1}段階になったよ！`;
+    showTemporarySpeech(`やったー！第${stageIndex + 1}段階に進化したよ！✨`, 3500);
     pet.classList.remove("pet-evolve");
     void pet.offsetWidth;
     pet.classList.add("pet-evolve");
@@ -307,7 +497,7 @@ function render(showEvolution = false) {
   } else {
     petMood.textContent =
       stageIndex === 0
-        ? "あなたの記録を待っているよ"
+        ? "タップや引っ張りを試そう！"
         : `第${stageIndex + 1}段階まで成長したよ！`;
     pet.classList.remove("pet-evolve");
   }
@@ -362,14 +552,9 @@ function render(showEvolution = false) {
 }
 
 // ==========================================
-// 睡眠記録フォームの送信処理
+// 睡眠記録共通処理（フォーム送信＆おはようボタン兼用）
 // ==========================================
-form.addEventListener("submit", event => {
-  event.preventDefault();
-
-  const bedtime = bedtimeInput.value;
-  const wakeTime = wakeTimeInput.value;
-
+function recordSleepEntry(bedtime, wakeTime) {
   if (!bedtime || !wakeTime) {
     message.classList.add("warning");
     message.textContent = "寝た時刻と起きた時刻を入力してね。";
@@ -423,6 +608,16 @@ form.addEventListener("submit", event => {
 
   render(evolved);
 
+  if (!evolved) {
+    if (status === "bonus") {
+      showTemporarySpeech("ぐっすり眠れたね！目標達成すごいよ〜！🎉", 3200);
+    } else if (status === "minus") {
+      showTemporarySpeech("ちょっと睡眠不足かも…今夜はゆっくり休もうね💤", 3200);
+    } else {
+      showTemporarySpeech("記録ありがとう！今日も一緒にがんばろうね✨", 3000);
+    }
+  }
+
   message.classList.toggle("warning", isWarning);
   if (newLevel === 8 && oldLevel < 8) {
     message.textContent = "🎉 最終進化だよ！おめでとう！";
@@ -432,8 +627,12 @@ form.addEventListener("submit", event => {
     message.textContent = feedbackText;
   }
 
-  // 記録したあと、上のねこりん（と進化モーション）がすぐ見えるようにスクロール
   petCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+form.addEventListener("submit", event => {
+  event.preventDefault();
+  recordSleepEntry(bedtimeInput.value, wakeTimeInput.value);
 });
 
 document.getElementById("clearButton").addEventListener("click", () => {
@@ -582,6 +781,13 @@ let velY = 0;
 let springFrameId = null;
 let currentImage = null;
 
+const tapReactions = [
+  "ぴょんっ！なでてくれてありがとう〜！💕",
+  "わっ！くすぐったいよ〜！✨",
+  "ぷにぷに〜！今日もいい夢見ようね♪",
+  "やっほー！ねこりんは元気いっぱいだよ！🐾"
+];
+
 function stopSpringAnimation() {
   if (springFrameId !== null) {
     cancelAnimationFrame(springFrameId);
@@ -612,6 +818,13 @@ function playTapAnimation(image) {
   image.classList.remove("tap-bounce", "springing", "dragging");
   void image.offsetWidth;
   image.classList.add("tap-bounce");
+
+  if (sleepStartTime) {
+    showTemporarySpeech("むにゃ…おやすみ中だよ〜 💤", 2000);
+  } else {
+    const randomLine = tapReactions[Math.floor(Math.random() * tapReactions.length)];
+    showTemporarySpeech(randomLine, 2200);
+  }
 }
 
 function startSpringReturn(image) {
