@@ -38,7 +38,7 @@ if ("serviceWorker" in navigator) {
   });
 }
 
-// オリジナルキャラクター（正面＆後ろ姿対応）
+// フォールバック用の個別画像設定
 const stages = [
   { image: "111.png", backImage: "111_back.png", name: "ねこりん" },
   { image: "222.png", backImage: "222_back.png", name: "ねこりん" },
@@ -54,13 +54,13 @@ let records = [];
 let targetPlan = null;
 let sleepStartTime = null;
 let speechResetTimer = null;
-let isBackView = false;
+let viewMode = "front"; // "front" | "front2" | "back"
 
 // ==========================================
-// 🎨 白背景の自動透過＆8段階シート自動切り抜きエンジン
+// 🎨 高画質・白背景自動透過＆8段階シート自動切り抜きエンジン
 // ==========================================
 const transparentImageCache = new Map();
-const backSheetCache = new Map();
+const sheetCache = new Map();
 
 function removeOuterWhiteFromCanvas(canvas) {
   const w = canvas.width;
@@ -182,10 +182,10 @@ function getAutoTransparentDataUrl(src) {
   return promise;
 }
 
-// 8段階まとめ描きシート（back.jpg / back.png）から1体ずつ自動抽出する
-function getSlicedBackStages(src) {
-  if (backSheetCache.has(src)) {
-    return backSheetCache.get(src);
+// 8段階まとめ描きシート（front.jpg / front2.jpg / back.jpg）から1体ずつ高画質に自動抽出
+function getSlicedSheetStages(src) {
+  if (sheetCache.has(src)) {
+    return sheetCache.get(src);
   }
 
   const promise = new Promise((resolve, reject) => {
@@ -256,7 +256,7 @@ function getSlicedBackStages(src) {
           }
         }
 
-        // もし線が少し離れているパーツがあれば近くの塊と統合
+        // 離れた線パーツがあれば近くの塊と統合
         const gap = Math.max(10, Math.round(w * 0.008));
         let merged = true;
         while (merged) {
@@ -299,7 +299,7 @@ function getSlicedBackStages(src) {
           orderedBoxes.sort((a, b) => a.minX - b.minX);
         }
 
-        // 全段階の比率を保ったまま、正面画像と同じ高さの地面ラインに揃える
+        // 高精細 512x512 キャンバスに比率と足元の高さを統一して配置
         let maxSpan = 1;
         for (const b of orderedBoxes) {
           const bw = b.maxX - b.minX + 1;
@@ -308,11 +308,11 @@ function getSlicedBackStages(src) {
           if (bh > maxSpan) maxSpan = bh;
         }
 
-        const outSize = 320;
-        const padSide = 28;
-        const padBottom = 56;
+        const outSize = 512;
+        const padSide = 44;
+        const padBottom = 88;
         const maxDrawWidth = outSize - padSide * 2;
-        const maxDrawHeight = outSize - padBottom - 20;
+        const maxDrawHeight = outSize - padBottom - 32;
         const scale = Math.min(maxDrawWidth / maxSpan, maxDrawHeight / maxSpan);
 
         const urls = orderedBoxes.map(b => {
@@ -327,6 +327,8 @@ function getSlicedBackStages(src) {
           itemCanvas.width = outSize;
           itemCanvas.height = outSize;
           const itemCtx = itemCanvas.getContext("2d");
+          itemCtx.imageSmoothingEnabled = true;
+          itemCtx.imageSmoothingQuality = "high";
           itemCtx.drawImage(canvas, b.minX, b.minY, bw, bh, dx, dy, dw, dh);
           return itemCanvas.toDataURL("image/png");
         });
@@ -337,12 +339,71 @@ function getSlicedBackStages(src) {
       }
     };
 
-    img.onerror = () => reject(new Error("Back sheet load failed"));
+    img.onerror = () => reject(new Error("Sheet load failed"));
     img.src = src;
   });
 
-  backSheetCache.set(src, promise);
+  sheetCache.set(src, promise);
   return promise;
+}
+
+async function resolveStageImageUrl(stage, stageIndex, mode) {
+  if (mode === "front") {
+    for (const candidate of ["front.jpg", "front.png"]) {
+      try {
+        const sliced = await getSlicedSheetStages(candidate);
+        if (sliced && sliced.length > 0) {
+          return sliced[Math.min(stageIndex, sliced.length - 1)];
+        }
+      } catch {
+        // 次へ
+      }
+    }
+    return await getAutoTransparentDataUrl(stage.image);
+  }
+
+  if (mode === "front2") {
+    for (const candidate of ["front2.jpg", "front2.png"]) {
+      try {
+        const sliced = await getSlicedSheetStages(candidate);
+        if (sliced && sliced.length > 0) {
+          return sliced[Math.min(stageIndex, sliced.length - 1)];
+        }
+      } catch {
+        // 次へ
+      }
+    }
+    return null;
+  }
+
+  // mode === "back"
+  for (const candidate of ["back.jpg", "back.png"]) {
+    try {
+      const sliced = await getSlicedSheetStages(candidate);
+      if (sliced && sliced.length > 0) {
+        return sliced[Math.min(stageIndex, sliced.length - 1)];
+      }
+    } catch {
+      // 次へ
+    }
+  }
+  try {
+    return await getAutoTransparentDataUrl(stage.backImage);
+  } catch {
+    return null;
+  }
+}
+
+async function hasSecondFrontSheet() {
+  for (const candidate of ["front2.jpg", "front2.png"]) {
+    try {
+      const list = await getSlicedSheetStages(candidate);
+      if (list && list.length > 0) return true;
+    } catch {
+      // 次へ
+    }
+  }
+  return false;
 }
 
 try {
@@ -777,7 +838,7 @@ function render(showEvolution = false) {
   img.draggable = false;
   img.className = "pet-image";
 
-  getAutoTransparentDataUrl(stage.image)
+  resolveStageImageUrl(stage, stageIndex, "front")
     .then(cleanUrl => {
       img.src = cleanUrl;
     })
@@ -854,39 +915,29 @@ function render(showEvolution = false) {
 }
 
 // ==========================================
-// 🔍 ねこりんアッププレビュー＆後ろ姿切り替え
+// 🔍 ねこりんアッププレビュー＆向き切り替え
 // ==========================================
-async function resolveBackImageForStage(stage, stageIndex) {
-  // 1. 段階別ファイル (111_back.png など) があれば優先
-  try {
-    return await getAutoTransparentDataUrl(stage.backImage);
-  } catch {
-    // 次へ
-  }
-
-  // 2. まとめ描きシートまたは共通画像 (back.jpg / back.png) を自動切り抜き
-  for (const candidate of ["back.jpg", "back.png"]) {
-    try {
-      const slicedList = await getSlicedBackStages(candidate);
-      if (slicedList && slicedList.length > 0) {
-        return slicedList[Math.min(stageIndex, slicedList.length - 1)];
-      }
-    } catch {
-      // 次へ
-    }
-  }
-
-  return null;
-}
-
 async function loadPreviewCharacterImage(playTurnAnim = false) {
   const totalXP = calculateTotalXP(records);
   const level = getLevel(totalXP);
   const stageIndex = Math.min(level - 1, stages.length - 1);
   const stage = stages[stageIndex];
+  const hasFront2 = await hasSecondFrontSheet();
 
-  previewStageTag.textContent = `Lv.${level} ・ ${isBackView ? "後ろ姿" : "正面"}`;
-  toggleTurnBtn.textContent = isBackView ? "🔄 正面を向かせる" : "🔄 くるっと後ろを向かせる";
+  const labelMap = {
+    front: hasFront2 ? "正面（右向き）" : "正面",
+    front2: "正面（左向き）",
+    back: "後ろ姿"
+  };
+  previewStageTag.textContent = `Lv.${level} ・ ${labelMap[viewMode]}`;
+
+  if (viewMode === "front") {
+    toggleTurnBtn.textContent = hasFront2 ? "🔄 反対向きにする" : "🔄 くるっと後ろを向かせる";
+  } else if (viewMode === "front2") {
+    toggleTurnBtn.textContent = "🔄 くるっと後ろを向かせる";
+  } else {
+    toggleTurnBtn.textContent = "🔄 正面を向かせる";
+  }
 
   const img = document.createElement("img");
   img.alt = stage.name;
@@ -898,31 +949,23 @@ async function loadPreviewCharacterImage(playTurnAnim = false) {
 
   previewPet.replaceChildren(img);
 
-  if (!isBackView) {
-    try {
-      img.src = await getAutoTransparentDataUrl(stage.image);
-    } catch {
-      previewPet.replaceChildren(createFallbackElement(stageIndex));
-    }
-    return;
-  }
-
-  const backUrl = await resolveBackImageForStage(stage, stageIndex);
-  if (backUrl) {
-    img.src = backUrl;
-    return;
-  }
-
   try {
-    img.src = await getAutoTransparentDataUrl(stage.image);
-    previewSpeech.textContent = "GitHub に「back.jpg」をアップすると後ろ姿になるよ！🐾";
+    const resolvedUrl = await resolveStageImageUrl(stage, stageIndex, viewMode);
+    if (resolvedUrl) {
+      img.src = resolvedUrl;
+      return;
+    }
+    img.src = await resolveStageImageUrl(stage, stageIndex, "front");
+    if (viewMode === "back") {
+      previewSpeech.textContent = "GitHub に「back.jpg」をアップすると後ろ姿になるよ！🐾";
+    }
   } catch {
     previewPet.replaceChildren(createFallbackElement(stageIndex));
   }
 }
 
 openPreviewBtn.addEventListener("click", () => {
-  isBackView = false;
+  viewMode = "front";
   previewSpeech.textContent = "こんなに近くで見られるとちょっと照れるな〜♪";
   previewModal.hidden = false;
   loadPreviewCharacterImage(false);
@@ -936,12 +979,26 @@ function closePreviewModal() {
 closePreviewBtn.addEventListener("click", closePreviewModal);
 previewBackdrop.addEventListener("click", closePreviewModal);
 
-toggleTurnBtn.addEventListener("click", () => {
-  isBackView = !isBackView;
+toggleTurnBtn.addEventListener("click", async () => {
+  const hasFront2 = await hasSecondFrontSheet();
+
+  if (viewMode === "front") {
+    viewMode = hasFront2 ? "front2" : "back";
+  } else if (viewMode === "front2") {
+    viewMode = "back";
+  } else {
+    viewMode = "front";
+  }
+
   loadPreviewCharacterImage(true);
-  previewSpeech.textContent = isBackView
-    ? "しっぽや背中のしましま、どうかな…？🐾"
-    : "じゃーん！こっちが正面だよ〜！✨";
+
+  if (viewMode === "back") {
+    previewSpeech.textContent = "しっぽや背中のしましま、どうかな…？🐾";
+  } else if (viewMode === "front2") {
+    previewSpeech.textContent = "こっち向きのお顔もかわいいでしょ？♪";
+  } else {
+    previewSpeech.textContent = "じゃーん！こっちが正面だよ〜！✨";
+  }
 });
 
 // 4つのこだわりモーションボタン
@@ -958,13 +1015,13 @@ document.querySelectorAll(".motion-btn").forEach(btn => {
 
     if (motion === "hop") {
       img.classList.add("motion-hop");
-      previewSpeech.textContent = isBackView
+      previewSpeech.textContent = viewMode === "back"
         ? "後ろ向きでもぴょんぴょん跳べるよ〜！🐾"
         : "わーい！ぴょんぴょん楽しいねっ！✨";
     } else if (motion === "pet") {
       img.classList.add("motion-pet");
       spawnParticles(previewParticles, ["💕", "💖", "✨", "🌸"], 8);
-      previewSpeech.textContent = isBackView
+      previewSpeech.textContent = viewMode === "back"
         ? "背中なでなでされるの気持ちいい〜…💕"
         : "ごろごろ〜♪ もっと撫でていいよ〜💕";
     } else if (motion === "spin") {
@@ -1327,7 +1384,7 @@ function playTapAnimation(image, isPreviewTarget) {
   image.classList.add("tap-bounce");
 
   if (isPreviewTarget) {
-    const list = isBackView ? backTapReactions : tapReactions;
+    const list = viewMode === "back" ? backTapReactions : tapReactions;
     previewSpeech.textContent = list[Math.floor(Math.random() * list.length)];
     return;
   }
