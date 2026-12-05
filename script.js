@@ -299,7 +299,7 @@ function getSlicedBackStages(src) {
           orderedBoxes.sort((a, b) => a.minX - b.minX);
         }
 
-        // 全段階の比率を保ったまま、足元を揃えて正方形キャンバスに配置
+        // 全段階の比率を保ったまま、正面画像と同じ高さの地面ラインに揃える
         let maxSpan = 1;
         for (const b of orderedBoxes) {
           const bw = b.maxX - b.minX + 1;
@@ -309,8 +309,11 @@ function getSlicedBackStages(src) {
         }
 
         const outSize = 320;
-        const pad = 24;
-        const scale = (outSize - pad * 2) / maxSpan;
+        const padSide = 28;
+        const padBottom = 56;
+        const maxDrawWidth = outSize - padSide * 2;
+        const maxDrawHeight = outSize - padBottom - 20;
+        const scale = Math.min(maxDrawWidth / maxSpan, maxDrawHeight / maxSpan);
 
         const urls = orderedBoxes.map(b => {
           const bw = b.maxX - b.minX + 1;
@@ -318,7 +321,7 @@ function getSlicedBackStages(src) {
           const dw = bw * scale;
           const dh = bh * scale;
           const dx = (outSize - dw) / 2;
-          const dy = outSize - pad - dh; // 足元（地面ライン）を揃える
+          const dy = outSize - padBottom - dh;
 
           const itemCanvas = document.createElement("canvas");
           itemCanvas.width = outSize;
